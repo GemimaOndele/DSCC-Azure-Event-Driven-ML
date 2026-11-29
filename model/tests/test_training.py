@@ -22,7 +22,9 @@ import benchmark_cpu  # noqa: E402
 import prepare_data  # noqa: E402
 from prepare_data import (  # noqa: E402
     EXPECTED_COLUMNS,
+    EXPECTED_ROWS,
     PREPARED_PATH,
+    PREPARED_SHA256,
     SOURCE_SHA256,
     ensure_dataset,
 )
@@ -31,8 +33,11 @@ from prepare_data import (  # noqa: E402
 def _run_isolated(target: Path) -> None:
     """Run the pinned pipeline in an isolated copy with the prepared CSV."""
     (target / "model").mkdir(parents=True, exist_ok=True)
-    (target / "data" / "processed").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(PREPARED_PATH, target / "data" / "processed" / "churn_dataset.csv")
+    processed = target / "data" / "processed"
+    processed.mkdir(parents=True, exist_ok=True)
+    # The sidecar travels with the CSV: without it, ensure() must fail closed.
+    for source in (PREPARED_PATH, prepare_data._manifest_path(PREPARED_PATH)):
+        shutil.copy2(source, processed / source.name)
     for name in ("train.py", "prepare_data.py", "features.json"):
         shutil.copy2(MODEL_DIR / name, target / "model" / name)
 
@@ -53,15 +58,16 @@ def retrained(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def test_dataset_matches_the_19_feature_contract() -> None:
-    ensure_dataset()
+    assert ensure_dataset() == PREPARED_PATH
     contract = json.loads(FEATURES_PATH.read_text(encoding="utf-8"))
     names = [feature["name"] for feature in contract["features"]]
     data = pd.read_csv(PREPARED_PATH)
     excluded = {"customerID", "Churn", "numAdminTickets", "numTechTickets"}
 
     # The pinned case workbook still has 23 columns; only 19 are model inputs.
+    assert prepare_data._sha256(PREPARED_PATH) == PREPARED_SHA256
     assert data.columns.tolist() == EXPECTED_COLUMNS
-    assert data.shape == (7043, 23)
+    assert data.shape == (EXPECTED_ROWS, len(EXPECTED_COLUMNS))
     assert len(names) == contract["feature_count"] == 19
     assert names == [column for column in data.columns if column not in excluded]
     assert not {"numAdminTickets", "numTechTickets"}.intersection(names)
@@ -184,7 +190,15 @@ def test_clean_environment_fetches_and_prepares_pinned_source(
     assert not raw.exists() and not prepared.exists()
     assert prepare_data.ensure_dataset() == prepared
     assert prepare_data._sha256(raw) == SOURCE_SHA256
-    assert pd.read_csv(prepared).shape == (7043, 23)
+    assert prepare_data._sha256(prepared) == PREPARED_SHA256
+    assert pd.read_csv(prepared).shape == (EXPECTED_ROWS, len(EXPECTED_COLUMNS))
+
+    manifest = json.loads(prepare_data._manifest_path(prepared).read_text(encoding="utf-8"))
+    assert manifest["format_version"] == prepare_data.PREPARATION_FORMAT_VERSION
+    assert manifest["source_sha256"] == SOURCE_SHA256
+    assert manifest["prepared_sha256"] == PREPARED_SHA256
+    assert manifest["rows"] == EXPECTED_ROWS
+    assert manifest["columns"] == EXPECTED_COLUMNS
 
 
 def test_tampered_download_is_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -198,3 +212,45 @@ def test_tampered_download_is_rejected(tmp_path: Path, monkeypatch: pytest.Monke
     with pytest.raises(RuntimeError, match="checksum mismatch"):
         prepare_data.download_source()
     assert not raw.exists()
+
+
+def _write_synthetic_prepared_csv(destination: Path) -> None:
+    """Build a shape-correct CSV without the case workbook (offline test)."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(
+        {column: ["placeholder"] * EXPECTED_ROWS for column in EXPECTED_COLUMNS}
+    ).to_csv(destination, index=False)
+
+
+def test_prepared_csv_without_provenance_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A legacy/standalone CSV cannot be reused without a provenance sidecar."""
+    prepared = tmp_path / "data" / "processed" / "churn_dataset.csv"
+    _write_synthetic_prepared_csv(prepared)
+    monkeypatch.setattr(prepare_data, "PREPARED_PATH", prepared)
+
+    with pytest.raises(RuntimeError, match="no provenance manifest"):
+        ensure_dataset()
+    assert prepared.exists()
+
+
+def test_tampered_prepared_csv_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An edited CSV is refused instead of feeding both reproducibility runs."""
+    prepared = tmp_path / "data" / "processed" / "churn_dataset.csv"
+    _write_synthetic_prepared_csv(prepared)
+    synthetic_hash = prepare_data._sha256(prepared)
+    # The production pin is the byte-exact real CSV; pin this fixture instead.
+    monkeypatch.setattr(prepare_data, "PREPARED_SHA256", synthetic_hash)
+    prepare_data._write_prepared_manifest(prepared)
+    monkeypatch.setattr(prepare_data, "PREPARED_PATH", prepared)
+
+    frame = pd.read_csv(prepared)
+    frame.loc[0, "tenure"] = 999
+    frame.to_csv(prepared, index=False)
+
+    with pytest.raises(RuntimeError, match="modified or is incomplete"):
+        ensure_dataset()
+    assert prepare_data._sha256(prepared) != synthetic_hash

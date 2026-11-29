@@ -54,7 +54,8 @@ jobs:
       - name: Lint training code (ruff)
         run: python -m ruff check model
       - name: Offline artifact and provenance checks (no case workbook download)
-        run: python -m pytest model/tests/test_training.py -q -k 'test_committed_metrics_are_the_reference or test_onnx_artifact_is_the_shared_version or test_no_dataset_is_versioned or test_tampered_download_is_rejected'
+        run: |
+          python -m pytest model/tests/test_training.py -q -k 'test_committed_metrics_are_the_reference or test_onnx_artifact_is_the_shared_version or test_no_dataset_is_versioned or test_tampered_download_is_rejected or test_tampered_prepared_csv_is_rejected or test_prepared_csv_without_provenance_is_rejected'
       - name: Run full training and reproducibility tests only with permission
         if: vars.DATASET_USE_APPROVED == 'true'
         run: python -m pytest model/tests -q

@@ -21,9 +21,16 @@ py -3.12 -m pytest model/tests -q
 
 `model/prepare_data.py` récupère le classeur du cas DSCC depuis sa source
 publique avec une empreinte SHA-256 épinglée et écrit
-`data/processed/churn_dataset.csv` (ignoré par Git). Ni le classeur ni
-`model/test_split.csv` ne sont redistribués : voir `model/DATASET.md` pour la
-provenance, le périmètre d'utilisation et le statut des deux compteurs retirés.
+`data/processed/churn_dataset.csv` (ignoré par Git) ainsi qu'un manifeste de
+provenance `churn_dataset.csv.manifest.json` (source vérifiée, empreinte du CSV,
+dimensions et colonnes). `ensure_dataset()` ne retourne un CSV existant que si
+ce manifeste, les 23 colonnes, les 7 043 lignes **et** l'empreinte SHA-256 du
+CSV préparé (`432ad437f296cd64136fec8ab1025b05359e6c2dda47004a02ecfcd694b5b77c`)
+concordent : un fichier local altéré, partiel ou sans provenance fait échouer
+l'entraînement au lieu d'être réutilisé par deux runs « reproductibles ».
+Ni le classeur ni `model/test_split.csv` ne sont redistribués : voir
+`model/DATASET.md` pour la provenance, le périmètre d'utilisation et le statut
+des deux compteurs retirés.
 
 `model/train.py` lit `model/features.json` comme **source unique de vérité**.
 Le classeur source conserve ses 23 colonnes ; les deux compteurs sont exclus
@@ -33,9 +40,10 @@ correspondre exactement au contrat. Le même fichier est utilisé par l'API
 les deux lots.
 
 Le job `training-tests` de `.github/workflows/ci-ml.yml` vérifie depuis un
-checkout propre : (a) Ruff, (b) les quatre tests hors téléchargement, (c) la
-suite complète uniquement si `DATASET_USE_APPROVED == 'true'`. Tant que cette
-variable est absente, le CI ne télécharge pas le classeur.
+checkout propre : (a) Ruff, (b) les six tests hors téléchargement (dont le CSV
+préparé altéré et le CSV sans manifeste), (c) la suite complète uniquement si
+`DATASET_USE_APPROVED == 'true'`. Tant que cette variable est absente, le CI ne
+télécharge pas le classeur.
 
 ## 2. Les 19 entrées livrées (issues #2 / #4 / #14 / #17 / #18)
 
@@ -116,19 +124,38 @@ mesure détaillée ; ce garde-fou ne remplace pas la latence HTTP/Azure.
 
 ## 6. Reproductibilité et preuves
 
-- `py -3.12 -m pytest model/tests -q` exécute 8 tests : conformité du classeur
-  au contrat 19 features, valeurs de référence des métriques, validité ONNX +
-  **empreinte Git partagée `09ee933f16731e7218189d19d7c3ab98162de34e`**,
-  jeu de test, ré-entraînement complet dans un dossier temporaire avec
-  comparaison structurée de `metrics.json` (sauf `onnx_max_probability_error`,
-  toléré à `1e-5`) et comparaison octet pour octet de `test_split.csv`,
-  non-redistribution des données et retrait des anciens binaires `1.0.0`,
-  téléchargement depuis un dossier vide avec contrôle SHA-256, rejet d'une
-  source altérée.
-- Exécution locale du 27/11/2026 sur le classeur épinglé : **8 passed** ;
-  `ruff check model` vert. Le run CI officiel sur la nouvelle tête reste à
-  consigner après push ; les runs `45885194571` et antérieurs portaient sur
-  `1.0.0`.
+- `py -3.12 -m pytest model/tests -q` exécute 10 tests : conformité du classeur
+  au contrat 19 features et empreinte du CSV préparé, valeurs de référence des
+  métriques, validité ONNX + **empreinte Git partagée
+  `09ee933f16731e7218189d19d7c3ab98162de34e`**, jeu de test, ré-entraînement
+  complet dans un dossier temporaire avec comparaison structurée de
+  `metrics.json` (sauf `onnx_max_probability_error`, toléré à `1e-5`) et
+  comparaison octet pour octet de `test_split.csv`, non-redistribution des
+  données et retrait des anciens binaires `1.0.0`, téléchargement depuis un
+  dossier vide avec contrôle SHA-256 et manifeste de provenance, rejet d'une
+  source altérée, **rejet d'un CSV préparé altéré** et **rejet d'un CSV sans
+  manifeste**. Six de ces tests sont hors dataset (ils n'utilisent ni le
+  classeur ni le réseau) ; les quatre autres dépendent du classeur épinglé.
+- Exécution locale du 29/11/2026 après le correctif de revalidation :
+  **10 passed** ; `ruff check model` vert. Les quatre tests dépendant du
+  classeur ont utilisé le fichier épinglé déjà préparé, sans nouveau
+  téléchargement.
+- Run CI officiel consigné : **46171205992** (29/11/2026, tête `0c662b5` de
+  `feat/ml-training`) — conclusion `success` pour
+  [CI - ML API and training](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46171205992).
+  Il couvre Ruff et les **quatre tests hors dataset alors définis** ; comme
+  `DATASET_USE_APPROVED != 'true'`, les **quatre tests dépendant du classeur
+  n'ont pas été exécutés** dans ce job. Ce run porte sur la tête qui précède le
+  correctif de revalidation : les deux tests hors dataset ajoutés ici seront
+  couverts par le run suivant de la branche, sans changer le constat ci-dessus.
+  Les runs `45885194571` et antérieurs portaient sur `1.0.0`.
+- État GitHub au 29/11/2026 : la PR #18 est **toujours ouverte et non
+  fusionnée**. `main` a avancé depuis (PR #29 fusionnée le 29/11/2026) sans
+  inclure ce modèle : `1.1.0` n'est donc pas dans `main` via la PR #18.
+- **Aucune validation Azure n'a été effectuée.** La clarification de Gemima
+  confirme un usage pédagogique dans le cadre du cours ; elle ne vaut **pas**
+  autorisation de diffusion externe du classeur ou du modèle.
+  `DATASET_USE_APPROVED` et `MODEL_ARTIFACT_PUBLISH_APPROVED` restent désactivés.
 - `model/model-1.1.0.onnx` est le blob partagé avec la PR #17. L'export est
   regénéré à chaque entraînement mais la structure et les probabilités sont
   identiques ; c'est le fichier commité qui fait foi pour les deux PR.
@@ -137,12 +164,15 @@ mesure détaillée ; ce garde-fou ne remplace pas la latence HTTP/Azure.
   churners) puis ignoré par Git. Il s'agit exactement du split utilisé pour
   les métriques ci-dessus.
 - Documentation du dataset : `model/DATASET.md` (source épinglée,
-  non-redistribution, licence IBM Apache-2.0 limitée aux colonnes d'origine,
-  droits du cas non établis, décision 19 features).
+  non-redistribution, manifeste de provenance, licence IBM Apache-2.0 limitée
+  aux colonnes d'origine, droits du cas non établis, décision 19 features).
 
 ## 7. État
 
-Le modèle est **en PR, pas dans `main`** ; l'issue #4 reste ouverte jusqu'aux
+Le modèle reste **dans la PR #18, pas dans `main`** (PR #29 fusionnée dans
+`main` le 29/11/2026 sans inclure ce lot) ; l'issue #4 reste ouverte jusqu'aux
 vérifications d'acceptation, à l'approbation GitHub et à la fusion. Le passage
 à `1.1.0` doit être validé avec le contrat #14, l'API #17, le worker #21 et la
-CI #23 avant intégration. Cette note n'est pas une approbation.
+CI #23 avant intégration. Aucune validation Azure n'est revendiquée et les
+variables de publication/dataset restent désactivées. Cette note n'est pas une
+approbation.
