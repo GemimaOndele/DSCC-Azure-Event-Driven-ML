@@ -28,6 +28,12 @@ ce manifeste, les 23 colonnes, les 7 043 lignes **et** l'empreinte SHA-256 du
 CSV préparé (`432ad437f296cd64136fec8ab1025b05359e6c2dda47004a02ecfcd694b5b77c`)
 concordent : un fichier local altéré, partiel ou sans provenance fait échouer
 l'entraînement au lieu d'être réutilisé par deux runs « reproductibles ».
+Le CSV est écrit avec `lineterminator="\r\n"` **explicite** dans
+`_prepare_from_verified_workbook` : le hash épinglé `432ad437…` est identique
+sous Windows, Linux et macOS et **ne dépend plus du système d'exploitation**.
+Avec le défaut pandas, un runner Linux écrirait `003990af…` et le manifeste
+serait rejeté ; le test hors dataset `test_prepared_csv_line_endings_are_os_independent`
+simule `os.linesep = "\n"` pour vérifier les octets CRLF et le manifeste.
 Ni le classeur ni `model/test_split.csv` ne sont redistribués : voir
 `model/DATASET.md` pour la provenance, le périmètre d'utilisation et le statut
 des deux compteurs retirés.
@@ -41,10 +47,10 @@ les deux lots.
 
 Les jobs `training-tests` (`.github/workflows/ci-ml.yml`) et `training`
 (`.github/workflows/ci.yml` intégrée) vérifient depuis un checkout propre :
-(a) Ruff, (b) les six tests hors téléchargement (dont le CSV préparé altéré et
-le CSV sans manifeste), (c) la suite complète uniquement si
-`DATASET_USE_APPROVED == 'true'`. Tant que cette variable est absente, le CI ne
-télécharge pas le classeur.
+(a) Ruff, (b) les sept tests hors téléchargement (dont le CSV préparé altéré,
+le CSV sans manifeste et le contrôle CRLF indépendant de l'OS), (c) la suite
+complète uniquement si `DATASET_USE_APPROVED == 'true'`. Tant que cette variable
+est absente, le CI ne télécharge pas le classeur.
 
 ## 2. Les 19 entrées livrées (issues #2 / #4 / #14 / #17 / #18)
 
@@ -125,7 +131,7 @@ mesure détaillée ; ce garde-fou ne remplace pas la latence HTTP/Azure.
 
 ## 6. Reproductibilité et preuves
 
-- `py -3.12 -m pytest model/tests -q` exécute 10 tests : conformité du classeur
+- `py -3.12 -m pytest model/tests -q` exécute 11 tests : conformité du classeur
   au contrat 19 features et empreinte du CSV préparé, valeurs de référence des
   métriques, validité ONNX + **empreinte Git partagée
   `09ee933f16731e7218189d19d7c3ab98162de34e`**, jeu de test, ré-entraînement
@@ -134,13 +140,20 @@ mesure détaillée ; ce garde-fou ne remplace pas la latence HTTP/Azure.
   comparaison octet pour octet de `test_split.csv`, non-redistribution des
   données et retrait des anciens binaires `1.0.0`, téléchargement depuis un
   dossier vide avec contrôle SHA-256 et manifeste de provenance, rejet d'une
-  source altérée, **rejet d'un CSV préparé altéré** et **rejet d'un CSV sans
-  manifeste**. Six de ces tests sont hors dataset (ils n'utilisent ni le
-  classeur ni le réseau) ; les quatre autres dépendent du classeur épinglé.
+  source altérée, **fins de ligne CRLF indépendantes de l'OS**, **rejet d'un CSV
+  préparé altéré** et **rejet d'un CSV sans manifeste**. Sept de ces tests sont
+  hors dataset (ils n'utilisent ni le classeur ni le réseau) ; les quatre
+  autres dépendent du classeur épinglé.
 - Exécution locale du 29/11/2026 après le correctif de revalidation :
   **10 passed** ; `ruff check model` vert. Les quatre tests dépendant du
   classeur ont utilisé le fichier épinglé déjà préparé, sans nouveau
   téléchargement.
+- Exécution locale du 30/11/2026 après le correctif CRLF (environnement épinglé
+  Python 3.12.10, Windows 11) : **11 passed** et `ruff check model` vert. Le
+  même classeur épinglé réécrit avec le défaut pandas simulé en `os.linesep =
+  "\n"` donne bien `003990afa937e0756cf41ff12692f4951ab1f2da66f85d2a0a4ed6f713af23ff`,
+  contre `432ad437f296cd64136fec8ab1025b05359e6c2dda47004a02ecfcd694b5b77c`
+  avec `lineterminator="\r\n"` ; le hash épinglé est donc OS-indépendant.
 - Run CI officiel consigné : **46419256684** (30/11/2026, tête `2d566c0` de
   `feat/ml-training`) — job `training-tests` de
   [CI - ML API and training](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46419256684),
@@ -194,3 +207,14 @@ fusionnée** et l'issue #4 reste ouverte jusqu'à l'acceptation et à la fusion.
 Le passage à `1.1.0` est cohérent avec le contrat #14, l'API #17, le worker #21
 et la CI #23. Aucune validation Azure n'est revendiquée et les variables de
 publication/dataset restent désactivées. Cette note n'est pas une approbation.
+
+Suite à la revue d'Omar sur `0cb0b9e` (30/11/2026), `model/prepare_data.py`
+écrit désormais explicitement les fins de ligne en CRLF et un test hors dataset
+vérifie que le hash préparé est indépendant de l'OS ; la sélection CI passe à
+sept tests hors dataset. La dernière CI de `main` après la fusion #30
+(`5fa01c5`), [run 46443285907](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46443285907),
+échoue uniquement au prérequis `training` (lot #18 non encore intégré) : les six
+autres jobs réussissent et `publish` reste ignoré. Les droits de diffusion du
+`model/model-1.1.0.joblib` (artefact dérivé) restent à résoudre avant fusion,
+comme le corps de la PR #18 l'indique. Aucune approbation ni fusion n'est
+effectuée depuis cette branche.

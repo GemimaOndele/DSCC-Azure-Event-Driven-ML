@@ -21,7 +21,7 @@ Suivre le [cahier de recette E01–E11](recette-azure.md) après les validations
 ## Preuves du 28 novembre
 - 111 tests intégrés et 66/66 paires propres sur le snapshot #22 (46147650653, 46147650574), 2 ONNX + 3 Azurite (46147650662).
 - #27 : 76 tests pipeline dans une exécution distincte (46141028861), également inclus dans les 111 du nouvel aperçu ; ne pas additionner.
-- 6 tests ML CI hors dataset, dont les deux tests de provenance du CSV (runs 46419256684 et 46419256738) ; 10 tests locaux sous Python 3.12.10. Droits non réglés.
+- 6 tests ML CI hors dataset, dont les deux tests de provenance du CSV (runs 46419256684 et 46419256738) ; 10 tests locaux sous Python 3.12.10. Après le correctif CRLF du 30/11 : 11 tests locaux et sélection CI portée à sept tests hors dataset. Droits non réglés.
 - OIDC lecture seule réussi (45966902708 tentative 2), quatre rôles humains attribués et relus ; what-if #29 corrigé : 20 Create, 1 Modify apparent, 2 NoChange. Pas de déploiement attesté.
 - Coût estimé 2,42 USD ; budget RG 4 EUR/mois, consommation rapportée avant déploiement 0 EUR ; coût final non mesuré.
 
@@ -49,10 +49,19 @@ La PR #19, tête ccb406c, a été approuvée par Elias et par la coordinatrice s
 ## Notes R1 — Elias (30 novembre 2026)
 
 À dire dans le créneau 1:40–3:10, en 5 points :
-1. Le classeur n'est pas redistribué : source épinglée SHA-256, manifeste et revalidation du CSV préparé ; un fichier local altéré fait échouer l'entraînement.
+1. Le classeur n'est pas redistribué : source épinglée SHA-256, manifeste et revalidation du CSV préparé ; un fichier local altéré fait échouer l'entraînement. Les fins de ligne sont écrites en CRLF explicite : le hash préparé est identique sous Windows, Linux et macOS.
 2. Prétraitement reproductible : 23 colonnes source → 19 entrées, split stratifié 80/20 graine 42, imputation médiane, scaler et one-hot appris sur train seulement.
 3. Les deux compteurs de tickets sont retirés car leur antériorité par rapport à `Churn` n'est pas prouvée ; l'ablation chiffrée (AUC 0,9273 → 0,8413) ne prouve pas une fuite, elle retire une feature non datée.
 4. Résultats livrés `1.1.0` : AUC 0,8413 / F1 0,6136 / accuracy 0,7381 contre baseline 0,5000 / 0 / 0,7346 ; accuracy proche de la baseline, à présenter comme démonstration pédagogique.
-5. Latence CPU modèle seule 0,203 ms p95 pour 100 lignes, sous 1 s ; latence HTTP/Azure encore à mesurer. CI verte sur six tests hors dataset, mais quatre tests dataset et E01–E11 non exécutés, droits de publication non établis.
+5. Latence CPU modèle seule 0,203 ms p95 pour 100 lignes, sous 1 s ; latence HTTP/Azure encore à mesurer. CI verte sur six tests hors dataset (sept après le correctif CRLF), mais quatre tests dataset et E01–E11 non exécutés, droits de publication non établis — y compris ceux du joblib.
 
 Question utile : « Pourquoi 19 variables ? » — réponse courte : disponibilité temporelle des deux compteurs non documentée ; cohérence ONNX/API/pipeline vérifiée sur le blob `09ee933f…`. Ne pas présenter la CI verte comme une autorisation de diffusion ou une recette cloud.
+
+## Point de contrôle du 30 novembre — socle Azure vs application
+
+À dire dans le créneau 4:40–6:10 (Aminata) et répéter dans le bilan (Gémima) :
+
+- **Réellement provisionné le 30/11 :** le socle dans `rg-projet-g2cc` (France Central) — `dscc-insights` lié à `dscc-logs`, plafond 0,2 Go/jour, rétention 30 jours, Cosmos DB **Free Tier 400 RU/s partagés**, coût rapporté 0 EUR (provisoire). Rôles RBAC attribués puis relus : Aminata Contributor, Elias Reader, Omar Reader et Monitoring Contributor ; principalId de l'identité GitHub vérifié après #29. Ne pas en déduire la connexion effective de chacun ni des droits sur les données.
+- **Pas encore fait :** déploiement de l'API Container Apps, des Functions, d'Event Grid et du dashboard ; recette E01–E11 ; KQL et alerte e-mail sur télémétrie réelle ; digest/version déployée ; scale-to-zero ; coût final et nettoyage. Montrer les captures du socle uniquement dans le Word interne, identifiants masqués ; ne pas présenter de captures simulées comme preuves Azure.
+- **CI de `main` après #30 (`5fa01c5`) :** [run 46443285907](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46443285907) — six jobs réussis, échec uniquement au prérequis `training` car #18 n'est pas intégrée, `publish` ignoré.
+- **Garde-fous :** `DATASET_USE_APPROVED` et `MODEL_ARTIFACT_PUBLISH_APPROVED` restent désactivés ; les droits de diffusion du `model-1.1.0.joblib` sont à résoudre avant fusion de #18. Aucune approbation ni fusion à revendiquer depuis cette branche.

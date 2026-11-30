@@ -1,4 +1,6 @@
+import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -212,6 +214,39 @@ def test_tampered_download_is_rejected(tmp_path: Path, monkeypatch: pytest.Monke
     with pytest.raises(RuntimeError, match="checksum mismatch"):
         prepare_data.download_source()
     assert not raw.exists()
+
+
+def test_prepared_csv_line_endings_are_os_independent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Explicit CRLF keeps the pinned preparation hash identical on every OS."""
+    frame = pd.DataFrame(
+        {
+            "customerID": ["c1", "c2"],
+            "gender": ["Male", "Female"],
+            "Churn": ["No", "Yes"],
+        }
+    )
+    expected_bytes = b"customerID,gender,Churn\r\nc1,Male,No\r\nc2,Female,Yes\r\n"
+    expected_hash = hashlib.sha256(expected_bytes).hexdigest()
+
+    # No workbook download: a tiny in-memory frame and a no-op shape check.
+    # pandas otherwise uses os.linesep, so simulate a Linux/macOS runner.
+    monkeypatch.setattr(prepare_data.pd, "read_excel", lambda *args, **kwargs: frame)
+    monkeypatch.setattr(prepare_data, "_check_frame", lambda _frame: None)
+    monkeypatch.setattr(prepare_data, "PREPARED_SHA256", expected_hash)
+    monkeypatch.setattr(os, "linesep", "\n")
+
+    prepared = tmp_path / "data" / "processed" / "churn_dataset.csv"
+    workbook = tmp_path / "data" / "raw" / "02-Churn-Dataset.xlsx"
+    assert prepare_data._prepare_from_verified_workbook(workbook, prepared) == prepared
+
+    payload = prepared.read_bytes()
+    assert payload == expected_bytes
+    assert payload.count(b"\r\n") == 3  # header + two rows
+    assert payload.count(b"\n") == payload.count(b"\r\n")  # no bare LF
+    manifest = json.loads(prepare_data._manifest_path(prepared).read_text(encoding="utf-8"))
+    assert manifest["prepared_sha256"] == expected_hash
 
 
 def _write_synthetic_prepared_csv(destination: Path) -> None:

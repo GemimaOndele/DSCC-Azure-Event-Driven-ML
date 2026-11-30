@@ -69,3 +69,14 @@ La PR #19, tête ccb406c, a été approuvée par Elias et par la coordinatrice s
 - Attendu/observé : six tests hors dataset et Ruff verts en CI ; `6 passed, 4 deselected` ; local 10 tests réussis ; aucun téléchargement dataset en CI, `publish` ignoré.
 - Incident/correction : conflit d'ajout sur `.github/workflows/ci-ml.yml` dû à l'évolution parallèle de `main` ; résolu en gardant la sélection à six tests, sans toucher au contrat ni à l'ONNX.
 - Durée réelle : à renseigner par Elias dans le Word collaboratif (non déduite des durées CI). Droits et recette Azure non levés ; publication/déploiement non exécutés.
+
+### Suite du 30 novembre — correctif CRLF et fusion #30
+
+| Date | Périmètre | SHA et résultats vérifiés |
+|---|---|---|
+| 30/11 | #18 revue d'Omar | `0cb0b9e` approuvé, avec un point non bloquant : défaut `os.linesep` dans `to_csv` → hash `003990af…` sous Linux au lieu de `432ad437…` |
+| 30/11 | #18 correctif CRLF | `lineterminator="\r\n"` explicite + test hors dataset simulant `os.linesep = "\n"` ; local `11 passed`, `ruff check model` vert, sélection CI portée à sept tests hors dataset |
+| 30/11 | Fusion #30 dans `main` | [Merge `5fa01c5`](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/commit/5fa01c5fb4932523e55528d9628e0f0ab6a7b7e6) : socle Azure rapporté le 30/11 (Free Tier 400 RU/s, RBAC relus), recette E01–E11 et déploiement applicatif toujours non exécutés |
+| 30/11 | CI de `main` | [Run 46443285907](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46443285907) : échec uniquement au prérequis `training` (lot #18 non intégré) ; six autres jobs réussis, `publish` ignoré |
+
+Réserves inchangées : `DATASET_USE_APPROVED` et `MODEL_ARTIFACT_PUBLISH_APPROVED` désactivés ; droits de diffusion du `model-1.1.0.joblib` à résoudre avant fusion de #18. Aucune validation Azure, aucune publication ni déploiement revendiqués.

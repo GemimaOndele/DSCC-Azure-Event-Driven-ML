@@ -66,6 +66,8 @@ EXPECTED_COLUMNS = [
 EXPECTED_ROWS = 7043
 # Byte-for-byte output of ``to_csv`` from the pinned workbook with the pinned
 # pandas version in model/requirements.txt (see model/TRAINING_EVIDENCE.md).
+# ``lineterminator="\r\n"`` is explicit in _prepare_from_verified_workbook: the
+# hash does not depend on ``os.linesep`` (Windows vs Linux/macOS).
 PREPARED_SHA256 = "432ad437f296cd64136fec8ab1025b05359e6c2dda47004a02ecfcd694b5b77c"
 PREPARATION_FORMAT_VERSION = 1
 
@@ -193,7 +195,9 @@ def _prepare_from_verified_workbook(workbook: Path, destination: Path) -> Path:
     destination.parent.mkdir(parents=True, exist_ok=True)
     manifest_path = _manifest_path(destination)
     manifest_path.unlink(missing_ok=True)
-    frame.to_csv(destination, index=False)
+    # Explicit CRLF: the pinned preparation hash must be identical on Windows,
+    # Linux and macOS (pandas otherwise defaults to os.linesep).
+    frame.to_csv(destination, index=False, lineterminator="\r\n")
     _write_prepared_manifest(destination)
     try:
         return validate_prepared_dataset(destination)
