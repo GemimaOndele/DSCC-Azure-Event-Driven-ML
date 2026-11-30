@@ -154,6 +154,17 @@ mesure détaillée ; ce garde-fou ne remplace pas la latence HTTP/Azure.
   "\n"` donne bien `003990afa937e0756cf41ff12692f4951ab1f2da66f85d2a0a4ed6f713af23ff`,
   contre `432ad437f296cd64136fec8ab1025b05359e6c2dda47004a02ecfcd694b5b77c`
   avec `lineterminator="\r\n"` ; le hash épinglé est donc OS-indépendant.
+- Runs CI sur la tête corrigée `d072197` (30/11/2026) :
+  [46451774126](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46451774126)
+  (push) et [46451793717](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46451793717)
+  (PR) — job `training-tests` vert sur Ubuntu, Ruff vert, **7 passed, 4 deselected**.
+  Le nouveau test CRLF est exécuté ; les quatre tests dépendant du classeur ne
+  le sont **pas** (`DATASET_USE_APPROVED != 'true'`).
+- Run intégré correspondant : [46451793917](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46451793917)
+  — job `training` vert avec la même sélection de sept tests ; `workflow-lint`,
+  `api`, `pipeline`, `integration`, `dashboard` et `observability` sont verts,
+  `publish` reste ignoré. GitHub indique `mergeable: clean` et la PR #18 reste
+  ouverte.
 - Run CI officiel consigné : **46419256684** (30/11/2026, tête `2d566c0` de
   `feat/ml-training`) — job `training-tests` de
   [CI - ML API and training](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46419256684),
