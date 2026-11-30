@@ -15,10 +15,15 @@
       "maxDequeueCount": 5,
       "batchSize": 1,
       "visibilityTimeout": "00:00:30",
-      "maxPollingInterval": "00:00:10"
+      "maxPollingInterval": "00:00:10",
+      "messageEncoding": "base64"
     },
     "eventGrid": {
       "maxDegreeOfParallelism": 1
     }
+  },
+  "extensionBundle": {
+    "id": "Microsoft.Azure.Functions.ExtensionBundle",
+    "version": "[4.0.0, 5.0.0)"
   }
 }
