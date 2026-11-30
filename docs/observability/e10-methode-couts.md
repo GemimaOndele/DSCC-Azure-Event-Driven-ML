@@ -30,7 +30,8 @@ jamais à partir d'un seul nombre.
 |---|---|---|
 | T0 | Juste avant le provisionnement du socle | Référence : coût du groupe ≈ 0 (0 EUR au 28/11) |
 | T1 | Fin de la démonstration / de la recette E01–E11 | Volumes observés (métriques disponibles en quelques minutes) |
-| T2 | T1 + 48 h | Les coûts Azure arrivent avec **8 à 24 h de retard, parfois 72 h** : seul T2 est comparable |
+| T2 | T1 + 48 h | Les coûts Azure arrivent avec **8 à 24 h de retard, parfois 72 h** : T2 est le premier relevé comparable, mais il peut encore être incomplet ; le noter « provisoire » |
+| T2bis | Clôture de la facturation du mois (début du mois suivant) | Coût **définitif** ; si le rapport est rendu avant, l'indiquer explicitement |
 | T3 | Après le nettoyage approuvé | Vérifier que plus rien ne consomme (courbe à plat) |
 
 **Deux périodes à ne pas confondre :**
@@ -92,6 +93,10 @@ Convention de période : [7 jours / période de recette au prorata].
 | **Total** | **1,4169** (+1 réserve) | | | **…** | **…** | |
 
 Règles de lecture :
+
+- Toujours séparer trois colonnes : **estimation**, **coût observé provisoire** (T2) et
+  **coût définitif** (T2bis, si disponible). Ne jamais présenter un relevé provisoire
+  comme coût final du projet.
 
 - L'estimation **ignore volontairement les franchises mensuelles** (Container Apps,
   Functions Flex, journaux) : un coût observé proche de zéro est donc attendu et
