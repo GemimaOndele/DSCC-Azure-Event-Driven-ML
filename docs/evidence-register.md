@@ -51,3 +51,21 @@ Budget du groupe confirmé par CLI : 4 EUR/mois, consommation rapportée 0 EUR a
 ## Mise à jour après fusion du dashboard — 28 novembre 2026
 
 La PR #19, tête ccb406c, a été approuvée par Elias et par la coordinatrice sur autorisation explicite, puis fusionnée dans main au commit 9de9d5e. La branche feat/dashboard n'apparaît plus. La [CI de main 46169842338](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46169842338) confirme les jobs dashboard, API, pipeline, observabilité et lint réussis. Les deux échecs restants sont les gardes exigeant les fichiers training et tests d'intégration sur main (PR #18 et #22 ouvertes) ; publication ignorée. L'Issue #9 demeure ouverte pour la recette Azure réelle. Cinq PR restent ouvertes : #18, #22, #27, #28 et #29. L'aperçu 111 tests/66 paires est une preuve du snapshot #22 5687bf4, non une nouvelle CI de main. #27 approuvée indépendamment ; #29 attend sa revue ; déploiement non exécuté. Le rapport Word partagé demeure la référence.
+
+## Point de contrôle du 30 novembre — R1 et intégration
+
+| Date | Périmètre | SHA et résultats vérifiés |
+|---|---|---|
+| 30/11 | #18 conflit `ci-ml.yml` | Résolution sur `feat/ml-training` en conservant les deux tests de provenance du CSV ; sélection alignée dans le job `training` de `ci.yml` |
+| 30/11 | #18 CI composante | Tête `2d566c0`, [46419256684](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46419256684) : Ruff vert, **6 passed / 4 deselected** |
+| 30/11 | #18 CI intégrée | Tête `2d566c0`, [46419256738](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46419256738) : `training` vert (6/4), `api`, `pipeline`, `integration`, `dashboard`, `observability`, `workflow-lint` verts ; `publish` ignoré |
+| 30/11 | #22 fusion indépendante | [Merge commit `01b3753`](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/commit/01b3753635a62d94bd09fd9cdd53f6d721e7c81c) ; trois approbations, CI propre, aucun test Azure exécuté |
+| 30/11 | Issue #2 | Confirmation technique R1 du contrat à 19 variables publiée ([commentaire 7278512802](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/issues/2#issuecomment-7278512802)) ; validation collective et recette cloud toujours pendantes |
+
+### Journal Elias — 30/11/2026
+- Périmètre : résolution du conflit #18 avec `main`, garde des deux tests de provenance du CSV, alignement de la sélection CI intégrée, preuves et documentation R1.
+- SHA : branche `feat/ml-training` `2d566c0` ; `main` `01b3753` après fusion indépendante de #22.
+- Environnement : CI Ubuntu/Python 3.12 (pytest 8.3.4, Ruff 0.9.10) et local Windows/Python 3.12.10.
+- Attendu/observé : six tests hors dataset et Ruff verts en CI ; `6 passed, 4 deselected` ; local 10 tests réussis ; aucun téléchargement dataset en CI, `publish` ignoré.
+- Incident/correction : conflit d'ajout sur `.github/workflows/ci-ml.yml` dû à l'évolution parallèle de `main` ; résolu en gardant la sélection à six tests, sans toucher au contrat ni à l'ONNX.
+- Durée réelle : à renseigner par Elias dans le Word collaboratif (non déduite des durées CI). Droits et recette Azure non levés ; publication/déploiement non exécutés.

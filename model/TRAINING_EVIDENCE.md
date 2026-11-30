@@ -39,9 +39,10 @@ correspondre exactement au contrat. Le même fichier est utilisé par l'API
 (`feat/ml-api`, PR #17) : la sélection 19/21 est ainsi tranchée côté code dans
 les deux lots.
 
-Le job `training-tests` de `.github/workflows/ci-ml.yml` vérifie depuis un
-checkout propre : (a) Ruff, (b) les six tests hors téléchargement (dont le CSV
-préparé altéré et le CSV sans manifeste), (c) la suite complète uniquement si
+Les jobs `training-tests` (`.github/workflows/ci-ml.yml`) et `training`
+(`.github/workflows/ci.yml` intégrée) vérifient depuis un checkout propre :
+(a) Ruff, (b) les six tests hors téléchargement (dont le CSV préparé altéré et
+le CSV sans manifeste), (c) la suite complète uniquement si
 `DATASET_USE_APPROVED == 'true'`. Tant que cette variable est absente, le CI ne
 télécharge pas le classeur.
 
@@ -140,18 +141,28 @@ mesure détaillée ; ce garde-fou ne remplace pas la latence HTTP/Azure.
   **10 passed** ; `ruff check model` vert. Les quatre tests dépendant du
   classeur ont utilisé le fichier épinglé déjà préparé, sans nouveau
   téléchargement.
-- Run CI officiel consigné : **46171205992** (29/11/2026, tête `0c662b5` de
-  `feat/ml-training`) — conclusion `success` pour
-  [CI - ML API and training](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46171205992).
-  Il couvre Ruff et les **quatre tests hors dataset alors définis** ; comme
+- Run CI officiel consigné : **46419256684** (30/11/2026, tête `2d566c0` de
+  `feat/ml-training`) — job `training-tests` de
+  [CI - ML API and training](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46419256684),
+  conclusion `success` : Ruff vert et **6 passed, 4 deselected**. Les deux tests
+  de provenance du CSV préparé sont donc exécutés en CI. Comme
   `DATASET_USE_APPROVED != 'true'`, les **quatre tests dépendant du classeur
-  n'ont pas été exécutés** dans ce job. Ce run porte sur la tête qui précède le
-  correctif de revalidation : les deux tests hors dataset ajoutés ici seront
-  couverts par le run suivant de la branche, sans changer le constat ci-dessus.
-  Les runs `45885194571` et antérieurs portaient sur `1.0.0`.
-- État GitHub au 29/11/2026 : la PR #18 est **toujours ouverte et non
-  fusionnée**. `main` a avancé depuis (PR #29 fusionnée le 29/11/2026) sans
-  inclure ce modèle : `1.1.0` n'est donc pas dans `main` via la PR #18.
+  n'ont pas été exécutés** dans ce job.
+- Run intégré correspondant : **46419256738**
+  ([DSCC integrated CI and optional GHCR](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46419256738)).
+  Le job `training` y est vert avec la même sélection de six tests ; les jobs
+  `workflow-lint`, `api`, `pipeline`, `integration`, `dashboard` et
+  `observability` sont verts. Le job `publish` reste ignoré : aucune
+  autorisation de diffusion n'est active.
+- Les runs `46266272476` (tête `2ce057f`) et `46171205992` (tête `0c662b5`)
+  sont antérieurs à la résolution du conflit de sélection CI et ne couvraient
+  que quatre tests hors dataset. Les runs `45885194571` et antérieurs portaient
+  sur `1.0.0`.
+- État GitHub au 30/11/2026 : le conflit d'ajout sur
+  `.github/workflows/ci-ml.yml` est résolu en conservant la sélection à six
+  tests, et `main` (`01b3753`) inclut désormais la PR #22. La PR #18 reste
+  **ouverte et non fusionnée** : `1.1.0` n'est donc toujours pas intégré dans
+  `main` via cette PR.
 - **Aucune validation Azure n'a été effectuée.** La clarification de Gemima
   confirme un usage pédagogique dans le cadre du cours ; elle ne vaut **pas**
   autorisation de diffusion externe du classeur ou du modèle.
@@ -169,10 +180,11 @@ mesure détaillée ; ce garde-fou ne remplace pas la latence HTTP/Azure.
 
 ## 7. État
 
-Le modèle reste **dans la PR #18, pas dans `main`** (PR #29 fusionnée dans
-`main` le 29/11/2026 sans inclure ce lot) ; l'issue #4 reste ouverte jusqu'aux
-vérifications d'acceptation, à l'approbation GitHub et à la fusion. Le passage
-à `1.1.0` doit être validé avec le contrat #14, l'API #17, le worker #21 et la
-CI #23 avant intégration. Aucune validation Azure n'est revendiquée et les
-variables de publication/dataset restent désactivées. Cette note n'est pas une
-approbation.
+Le conflit de fusion de `.github/workflows/ci-ml.yml` est résolu sur
+`feat/ml-training` sans écraser la sélection à six tests, et la sélection du job
+`training` de `.github/workflows/ci.yml` a été alignée. La PR #22 a été fusionnée
+indépendamment dans `main` (`01b3753`) ; la PR #18 reste **ouverte et non
+fusionnée** et l'issue #4 reste ouverte jusqu'à l'acceptation et à la fusion.
+Le passage à `1.1.0` est cohérent avec le contrat #14, l'API #17, le worker #21
+et la CI #23. Aucune validation Azure n'est revendiquée et les variables de
+publication/dataset restent désactivées. Cette note n'est pas une approbation.

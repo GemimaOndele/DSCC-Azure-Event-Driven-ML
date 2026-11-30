@@ -21,7 +21,7 @@ Suivre le [cahier de recette E01–E11](recette-azure.md) après les validations
 ## Preuves du 28 novembre
 - 111 tests intégrés et 66/66 paires propres sur le snapshot #22 (46147650653, 46147650574), 2 ONNX + 3 Azurite (46147650662).
 - #27 : 76 tests pipeline dans une exécution distincte (46141028861), également inclus dans les 111 du nouvel aperçu ; ne pas additionner.
-- 4 tests ML CI hors dataset ; 8 tests locaux rapportés par Omar. Droits non réglés.
+- 6 tests ML CI hors dataset, dont les deux tests de provenance du CSV (runs 46419256684 et 46419256738) ; 10 tests locaux sous Python 3.12.10. Droits non réglés.
 - OIDC lecture seule réussi (45966902708 tentative 2), quatre rôles humains attribués et relus ; what-if #29 corrigé : 20 Create, 1 Modify apparent, 2 NoChange. Pas de déploiement attesté.
 - Coût estimé 2,42 USD ; budget RG 4 EUR/mois, consommation rapportée avant déploiement 0 EUR ; coût final non mesuré.
 
@@ -45,3 +45,14 @@ Le nouvel aperçu intégré #22 au SHA 5687bf4 inclut #18 fd1e6fe et #27 7c669a7
 ## Mise à jour après fusion du dashboard — 28 novembre 2026
 
 La PR #19, tête ccb406c, a été approuvée par Elias et par la coordinatrice sur autorisation explicite, puis fusionnée dans main au commit 9de9d5e. La branche feat/dashboard n'apparaît plus. La [CI de main 46169842338](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46169842338) confirme les jobs dashboard, API, pipeline, observabilité et lint réussis. Les deux échecs restants sont les gardes exigeant les fichiers training et tests d'intégration sur main (PR #18 et #22 ouvertes) ; publication ignorée. L'Issue #9 demeure ouverte pour la recette Azure réelle. Cinq PR restent ouvertes : #18, #22, #27, #28 et #29. L'aperçu 111 tests/66 paires est une preuve du snapshot #22 5687bf4, non une nouvelle CI de main. #27 approuvée indépendamment ; #29 attend sa revue ; déploiement non exécuté. Le rapport Word partagé demeure la référence.
+
+## Notes R1 — Elias (30 novembre 2026)
+
+À dire dans le créneau 1:40–3:10, en 5 points :
+1. Le classeur n'est pas redistribué : source épinglée SHA-256, manifeste et revalidation du CSV préparé ; un fichier local altéré fait échouer l'entraînement.
+2. Prétraitement reproductible : 23 colonnes source → 19 entrées, split stratifié 80/20 graine 42, imputation médiane, scaler et one-hot appris sur train seulement.
+3. Les deux compteurs de tickets sont retirés car leur antériorité par rapport à `Churn` n'est pas prouvée ; l'ablation chiffrée (AUC 0,9273 → 0,8413) ne prouve pas une fuite, elle retire une feature non datée.
+4. Résultats livrés `1.1.0` : AUC 0,8413 / F1 0,6136 / accuracy 0,7381 contre baseline 0,5000 / 0 / 0,7346 ; accuracy proche de la baseline, à présenter comme démonstration pédagogique.
+5. Latence CPU modèle seule 0,203 ms p95 pour 100 lignes, sous 1 s ; latence HTTP/Azure encore à mesurer. CI verte sur six tests hors dataset, mais quatre tests dataset et E01–E11 non exécutés, droits de publication non établis.
+
+Question utile : « Pourquoi 19 variables ? » — réponse courte : disponibilité temporelle des deux compteurs non documentée ; cohérence ONNX/API/pipeline vérifiée sur le blob `09ee933f…`. Ne pas présenter la CI verte comme une autorisation de diffusion ou une recette cloud.
