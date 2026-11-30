@@ -154,6 +154,12 @@ mesure détaillée ; ce garde-fou ne remplace pas la latence HTTP/Azure.
   `workflow-lint`, `api`, `pipeline`, `integration`, `dashboard` et
   `observability` sont verts. Le job `publish` reste ignoré : aucune
   autorisation de diffusion n'est active.
+- Vérification finale sur la tête documentaire `2602701` (aucun fichier
+  exécutable modifié depuis `2d566c0`) : [46419820976](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46419820976)
+  (`training-tests` : 6 passed, 4 deselected, Ruff vert) et
+  [46419820996](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46419820996)
+  (CI intégrée : tous les jobs verts, `publish` ignoré). Ce sont les runs les
+  plus récents à la date de cette note.
 - Les runs `46266272476` (tête `2ce057f`) et `46171205992` (tête `0c662b5`)
   sont antérieurs à la résolution du conflit de sélection CI et ne couvraient
   que quatre tests hors dataset. Les runs `45885194571` et antérieurs portaient
