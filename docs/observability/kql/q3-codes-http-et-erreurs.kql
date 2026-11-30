@@ -14,3 +14,11 @@ customMetrics
          endpoint = tostring(customDimensions["endpoint"])
 | summarize erreurs = sum(value) by motif, endpoint
 | order by erreurs desc
+
+// Q3c — Latence HTTP de bout en bout côté API (p50/p95), même source que l'alerte
+requests
+| where timestamp > ago(24h)
+| where name in ("POST /predict", "POST /predict/batch")
+| summarize p50_ms = percentile(duration, 50), p95_ms = percentile(duration, 95),
+            appels = count() by bin(timestamp, 15m)
+| render timechart

@@ -1,0 +1,25 @@
+// Q4 — Annexe coûts (E10) : volume facturable ingéré et plafond de 0,2 Go/jour
+// À exécuter dans l'espace Log Analytics (dscc-logs → Journaux), PAS dans
+// Application Insights : les tables Usage et _LogOperation n'y sont pas visibles.
+// Usage.Quantity est exprimé en Mo.
+Usage
+| where TimeGenerated > ago(7d)
+| where IsBillable == true
+| summarize go_ingeres = round(sum(Quantity) / 1024, 4) by jour = bin(TimeGenerated, 1d), DataType
+| order by jour asc, go_ingeres desc
+| render columnchart
+
+// Q4b — Total quotidien comparé au plafond (taux d'utilisation du cap)
+Usage
+| where TimeGenerated > ago(7d)
+| where IsBillable == true
+| summarize go_jour = sum(Quantity) / 1024 by jour = bin(TimeGenerated, 1d)
+| extend plafond_go = 0.2, utilisation_pct = round(100 * go_jour / 0.2, 1)
+| order by jour asc
+
+// Q4c — Le plafond a-t-il coupé la collecte ? (aucune ligne = jamais atteint)
+_LogOperation
+| where TimeGenerated > ago(7d)
+| where Category =~ "Ingestion"
+| where Operation has "Data collection" or Detail has "quota"
+| project TimeGenerated, Operation, Level, Detail
