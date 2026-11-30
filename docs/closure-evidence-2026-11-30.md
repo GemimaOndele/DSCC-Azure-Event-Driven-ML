@@ -6,20 +6,20 @@
 
 Notre projet traite des lots CSV d'attrition télécom via une architecture événementielle Azure : Blob Storage → Event Grid → dispatcher Azure Functions → Storage Queue → worker → FastAPI/ONNX dans Container Apps → résultats Blob et métadonnées Cosmos DB → endpoint recent → dashboard Chart.js. Application Insights et Log Analytics assurent la supervision. L'identité managée et OIDC réduisent la gestion de secrets. L'idempotence porte sur la persistance par nom de blob et ETag ; les appels d'inférence peuvent être répétés.
 
-Le modèle cible est la régression logistique ONNX 1.1.0, avec 19 entrées. Les deux compteurs de tickets sont exclus faute d'antériorité démontrée. Les métriques rapportées par R1 sont AUC 0,8413, F1 0,6136, exactitude 0,7381, contre AUC 0,50 pour la baseline majoritaire. La diffusion externe du modèle et du classeur n'est pas établie ; ne pas publier ou télécharger automatiquement tant que les autorisations correspondantes ne sont pas documentées. Les métriques sont rapportées, non reproduites ici.
+Le modèle cible est la régression logistique ONNX 1.1.0, avec 19 entrées. Les deux compteurs de tickets sont exclus faute d'antériorité démontrée. Les métriques rapportées par R1 sont AUC 0,8413, F1 0,6136, exactitude 0,7381, contre AUC 0,50 pour la baseline majoritaire. La diffusion externe du classeur, de l’ONNX et de `model/model-1.1.0.joblib` n'est pas autorisée à ce stade ; ne pas publier ou télécharger automatiquement tant que les autorisations correspondantes ne sont pas documentées. Les métriques sont rapportées, non reproduites ici.
 
 ## 2. État des preuves
 
 | Périmètre | État au contrôle du 30/11 | Source |
 |---|---|---|
-| CI candidate ML | 6 tests offline réussis, 4 désélectionnés | [46420097683](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46420097683), tête 0cb0b9e |
-| CI intégrée candidate | Succès ; publication ignorée | [46420097932](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46420097932) |
-| Preuve candidate combinée | 117 tests = 16 API + 76 pipeline + 2 ONNX E2E + 17 Node + 6 training offline ; pas de recette Azure | [Issue 11](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/issues/11#issuecomment-7278632909) |
-| CI main 5fa01c5 | 6 jobs réussis, training échoue à la garde de présence du lot, publish ignoré | [46443285907](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46443285907) |
+| CI candidate ML | 7 tests offline réussis, 4 désélectionnés, Ruff OK | [46452315617](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46452315617), tête d5577f7 |
+| CI intégrée candidate | Succès ; publication ignorée | [46452315479](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46452315479) |
+| Preuve candidate combinée | 117 tests (preuve historique avant correctif CRLF) = 16 API + 76 pipeline + 2 ONNX E2E + 17 Node + 6 training offline ; pas de recette Azure | [Issue 11](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/issues/11#issuecomment-7278632909) |
+| CI main 5e45cf7 | 6 jobs réussis, training échoue à la garde de présence du lot, publish ignoré | [46453960576](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46453960576) |
 | Observabilité | #30 fusionnée ; KQL et scénarios documentés, pas encore exécutés en cloud | [PR 30](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/pull/30) |
-| Functions | #31 543a8ce approuvée par Omar ; CI verte ; fusion par un autre membre encore nécessaire | [PR 31](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/pull/31) |
-| Entraînement | #18 ouverte ; correction CRLF signalée, droits en attente | [Revue Omar](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/pull/18#pullrequestreview-6114044614) |
-| Socle Azure | Déploiement dscc-base Succeeded et Free Tier rapportés dans la séance Cloud Shell précédente ; joindre les captures internes et relire le déploiement avant restitution définitive | [Issue 7](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/issues/7) |
+| Functions | #31 543a8ce approuvée par Omar et fusionnée dans main ; CI main vérifiée | [PR 31](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/pull/31) |
+| Entraînement | #18 ouverte ; correctif CRLF appliqué, hash indépendant de l’OS et test offline dédié ; revue indépendante sur d5577f7 et droits en attente | [CI ML 46452315617](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46452315617) |
+| Socle Azure | Déploiement dscc-base Succeeded, 30/11 13:58:57 UTC, Free Tier true, 400 RU/s, 5 conteneurs privés, 2 queues ; captures Cloud Shell transmises par la propriétaire | [Issue 7](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/issues/7) |
 | Région et nom Functions | France Central ; nom dscc-g2cc-functions-20261126 disponible au contrôle, pas réservé | [Issue 7](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/issues/7#issuecomment-7281788649) |
 | Sécurité Storage | Refus Entra sur input/output/rejected rapporté par la coordinatrice ; correction personnelle à vérifier | [Issue 12](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/issues/12#issuecomment-7282777346) |
 | Budget | 4 EUR/mois, alertes 20/50/80 % ; estimation historique 2,42 USD, coût réel après provisioning non attesté | infra/cost-readiness-2026-11-27.md |
@@ -54,8 +54,8 @@ Si les rôles sont absents, la propriétaire habilitée attribue Storage Blob Da
 
 ## 4. Séquence de release
 
-1. Fusion indépendante #31 sur la tête approuvée, sans modifier la branche pour des remarques non bloquantes.
-2. R1 corrige la sérialisation CRLF explicite de prepare_data.py en conservant le hash épinglé, ajoute une preuve offline et demande une nouvelle revue. Ne pas supprimer les garde-fous CI. Résoudre les droits avant fusion #18, conformément à sa description.
+1. Fusion #31 réalisée ; vérifier les bindings déployés lors de la recette.
+2. R1 a corrigé la sérialisation CRLF explicite de prepare_data.py en conservant le hash épinglé et ajouté un test offline. Obtenir une revue indépendante sur d5577f7 et résoudre les droits (classeur, ONNX, joblib) avant fusion #18, sans désactiver les garde-fous CI.
 3. Vérifier la CI du nouveau SHA main : tous les jobs attendus, publication ignorée tant que les droits ne sont pas établis. Ne pas réutiliser l'image historique 1.0.0.
 4. Si les droits et la visibilité du package sont autorisés, publier une image SHA-tag et vérifier son digest. Configurer les variables production manquantes à partir des ressources réellement retenues.
 5. Exécuter plan-apps avec les paramètres validés et le digest réel, puis inspecter le what-if. Apply-apps et déploiement manuel seulement sur accord de coût et d'exposition temporaire synthétique. Le bootstrap ne doit pas recevoir un digest fictif.
@@ -67,9 +67,9 @@ Si les rôles sont absents, la propriétaire habilitée attribue Storage Blob Da
 
 | Capture / contrôle | Attendu | État |
 |---|---|---|
-| GitHub Actions main | Jobs attendus au vert | En attente #18/#31 |
-| ARM dscc-base / inventaire | Succeeded, socle unique | Rapporté ; joindre capture |
-| Cosmos | Free Tier, 400 RU/s, plafond 1000 | Rapporté ; joindre capture |
+| GitHub Actions main | Jobs attendus au vert | En attente #18 |
+| ARM dscc-base / inventaire | Succeeded, socle unique | Capture fournie |
+| Cosmos | Free Tier, 400 RU/s, plafond 1000 | Capture fournie |
 | Storage IAM | lecture trois conteneurs, écriture input lors de E01 | Refus actuel / à régulariser |
 | Déploiement applications | digest et révision, /health et /version | Non attesté |
 | E01 | lot valide, résultat + Cosmos, <60 s | Non exécuté |
