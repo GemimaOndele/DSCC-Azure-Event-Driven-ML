@@ -55,6 +55,12 @@ dans `traces.customDimensions`, la Function App doit exporter en OpenTelemetry :
 Ces noms de réglages sont à vérifier au moment du déploiement dans la page Microsoft
 Learn « Use OpenTelemetry with Azure Functions », qui évolue avec le plan Flex Consumption.
 
+**État au 30/11 sur `main` : non appliqué** (`functions/host.json` sans
+`telemetryMode`, `azure-monitor-opentelemetry` absent de `functions/requirements.txt`).
+En mode classique, les champs passés dans `extra=` ne sont pas garantis dans
+`customDimensions` : ne pas compter sur la variante « bout en bout » de Q2 tant que
+ce point n'est pas traité par R2 (à vérifier avec `traces | take 10` après déploiement).
+
 Sans ces réglages, les requêtes ci-dessous fonctionnent quand même, car elles reposent
 sur la télémétrie de l'**API**. Seule la variante « bout en bout » de Q2 a besoin des
 journaux du worker.
@@ -68,7 +74,12 @@ s'appellent `AppRequests` / `AppMetrics` (colonnes `TimeGenerated`, `Name`, `Pro
 |---|---|---|
 | Q1 | [`q1-inferences-par-heure.kql`](kql/q1-inferences-par-heure.kql) | Inférences par heure : clients prédits et appels API |
 | Q2 | [`q2-fichiers-les-plus-lents.kql`](kql/q2-fichiers-les-plus-lents.kql) | Les 5 fichiers les plus lents |
-| Q3 | [`q3-codes-http-et-erreurs.kql`](kql/q3-codes-http-et-erreurs.kql) | Répartition des codes HTTP et des erreurs par motif |
+| Q1b | même fichier | Latence moyenne du modèle par heure (`inference_latency_ms`, `valueSum / valueCount`) |
+| Q3 | [`q3-codes-http-et-erreurs.kql`](kql/q3-codes-http-et-erreurs.kql) | Répartition des codes HTTP et des erreurs par motif ; Q3c : p50/p95 HTTP |
+| Q4 (annexe coûts) | [`q4-volume-ingere-et-plafond.kql`](kql/q4-volume-ingere-et-plafond.kql) | Volume ingéré par jour et par table, taux d'utilisation du plafond 0,2 Go, coupure éventuelle (à lancer dans Log Analytics) |
+
+Les fichiers Q1 et Q3 contiennent plusieurs requêtes : dans l'éditeur de journaux,
+placer le curseur dans la requête voulue avant de cliquer sur *Exécuter*.
 
 ```kusto
 // Q1 — Inférences par heure
@@ -140,6 +151,12 @@ DSCC_ALERT_TEST_APPROVAL=APPROVED-DSCC-SYNTHETIC-ALERT-TEST \
 ```
 
 L'état *Fired* et l'e-mail doivent être constatés dans Azure ; aucun déclenchement n'est garanti par les seuls codes HTTP. Le script s'arrête si une requête ne renvoie pas le code attendu. Les extensions CLI nécessaires doivent être disponibles avant exécution.
+
+## Préparation R4 du 30/11
+
+- Scénario d'alerte contrôlée détaillé : [`e09-scenario-alerte.md`](e09-scenario-alerte.md)
+- Méthode coûts estimés / observés : [`e10-methode-couts.md`](e10-methode-couts.md)
+- Brouillon de la section du rapport, plan de démo et slides : [`rapport-section-r4.md`](rapport-section-r4.md)
 
 ## 5. Preuves à capturer pour le rapport
 

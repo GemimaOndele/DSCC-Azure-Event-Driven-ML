@@ -2,6 +2,7 @@
 // Source : métriques personnalisées OpenTelemetry de l'API (api/main.py).
 //   inferred_rows      = clients prédits (un lot de n lignes ajoute n)
 //   inference_requests = appels HTTP de prédiction réussis (un lot = 1)
+// L'exportateur Azure Monitor envoie les compteurs en delta : sum(value) est juste.
 customMetrics
 | where timestamp > ago(24h)
 | where name in ("inferred_rows", "inference_requests")
@@ -11,3 +12,19 @@ customMetrics
     by heure = bin(timestamp, 1h)
 | order by heure asc
 | render columnchart
+
+// Q1b — Latence moyenne du modèle par heure (histogramme inference_latency_ms)
+// Pour un histogramme, chaque ligne customMetrics agrège plusieurs mesures :
+// moyenne = somme des valueSum / somme des valueCount (pas avg(value)).
+// Le p95 n'est pas calculable depuis customMetrics : utiliser Q3c (requests.duration).
+customMetrics
+| where timestamp > ago(24h)
+| where name == "inference_latency_ms"
+| extend endpoint = tostring(customDimensions["endpoint"])
+| summarize
+    latence_moy_ms = round(sum(valueSum) / sum(valueCount), 1),
+    latence_max_ms = max(valueMax),
+    mesures        = sum(valueCount)
+    by heure = bin(timestamp, 1h), endpoint
+| order by heure asc
+| render timechart
