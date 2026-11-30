@@ -1,6 +1,10 @@
 # E10 — Méthode de comparaison coûts estimés / coûts observés (R4, Omar)
 
-Statut au 30/11/2026 : **méthode préparée, aucune mesure**. Base de l'estimation :
+Statut au 30/11/2026 : **méthode préparée, E10 non exécuté**. Le socle est
+provisionné (rapport de la coordinatrice sur #30, 30/11 : Insights lié à `dscc-logs`,
+0,2 Go/jour, rétention 30 jours, Cosmos Free Tier 400 RU/s) ; coût rapporté 0 EUR,
+**provisoire** compte tenu du délai de facturation. Ce chiffre sert de relevé T0
+indicatif, pas de résultat E10. Base de l'estimation :
 [`infra/cost-readiness-2026-11-27.md`](../../infra/cost-readiness-2026-11-27.md)
 (2,4169 USD sur 7 jours dont 1 USD de réserve ; scénario plafond logs 5,7289 USD).
 Toutes les commandes ci-dessous sont **en lecture seule** : elles ne créent ni ne
@@ -29,6 +33,18 @@ jamais à partir d'un seul nombre.
 | T2 | T1 + 48 h | Les coûts Azure arrivent avec **8 à 24 h de retard, parfois 72 h** : seul T2 est comparable |
 | T3 | Après le nettoyage approuvé | Vérifier que plus rien ne consomme (courbe à plat) |
 
+**Deux périodes à ne pas confondre :**
+
+- la **période d'estimation** : 7 jours (27/11–3/12), hypothèses du fichier
+  cost-readiness ;
+- la **période de recette** : fenêtre réelle `START–END` pendant laquelle E01–E11
+  sont exécutés (quelques heures à 2 jours).
+
+Pour comparer, ramener l'estimation à la période de recette (prorata des postes
+mensuels comme l'alerte ; volumes estimés de la démonstration complète pour les
+postes à l'usage), **ou** relever le coût observé sur les 7 jours entiers. Indiquer
+dans le tableau quelle convention est utilisée.
+
 Toujours noter l'heure **UTC** et la devise affichée par Cost Management.
 L'estimation est en USD, le budget en EUR : convertir au taux du jour du relevé
 et indiquer le taux utilisé.
@@ -47,7 +63,7 @@ START=2026-12-01T00:00:00Z; END=2026-12-03T00:00:00Z   # fenêtre de la recette
 
 | Service | Hypothèse estimée | Relevé du volume observé | Conversion en unités facturées |
 |---|---|---|---|
-| Container Apps (API) | 4 h-réplica actives, 0,25 vCPU / 0,5 Gio | `az monitor metrics list --resource $API_ID --metric Replicas Requests --interval PT1H --aggregation Maximum Total --start-time $START --end-time $END` | vCPU-s = Σ(réplicas × 3 600 s) × 0,25 ; Gio-s = même somme × 0,5 |
+| Container Apps (API) | 4 h-réplica actives, 0,25 vCPU / 0,5 Gio | `az monitor metrics list --resource $API_ID --metric Replicas Requests --interval PT1H --aggregation Maximum Total --start-time $START --end-time $END` | **Approximation haute** : vCPU-s ≤ Σ(Maximum horaire de réplicas × 3 600 s) × 0,25 ; Gio-s ≤ même somme × 0,5. Le maximum horaire compte une heure entière dès qu'une réplica a existé, ce n'est pas la mesure exacte des secondes facturées (le compteur réel figure dans Cost Management) |
 | Container Apps (scale-to-zero, E08) | 0 réplica hors trafic | Même métrique `Replicas` : doit retomber à 0 après inactivité | Heures à 0 réplica = heures non facturées |
 | Functions Flex Consumption | 1 000 exécutions, 5 s, 512 Mo | `az monitor metrics list --resource $FUNC_ID --metric OnDemandFunctionExecutionCount OnDemandFunctionExecutionUnits --interval PT1H --aggregation Total …` | Go-s = `OnDemandFunctionExecutionUnits` (Mo-ms) ÷ 1 024 ÷ 1 000 |
 | Log Analytics | 0,2 Go au total sur 7 jours | KQL [Q4 / Q4b](kql/q4-volume-ingere-et-plafond.kql) dans l'espace `dscc-logs` | Go facturables par jour ; Q4c indique si le plafond a coupé la collecte |
@@ -61,6 +77,8 @@ Coût observé : *Analyse des coûts* → périmètre `rg-projet-g2cc` → péri
 par **Compteur** (*Meter*) pour le détail. Exporter en CSV et faire une capture.
 
 ## 4. Tableau de restitution (à remplir à T2)
+
+Convention de période : [7 jours / période de recette au prorata].
 
 | Service | Estimé (USD) | Volume estimé | Volume observé | Coût observé (devise) | Écart | Explication |
 |---|---:|---|---|---:|---:|---|

@@ -1,7 +1,9 @@
 # E09 — Scénario d'alerte contrôlée (R4, Omar)
 
-Statut au 30/11/2026 : **préparé, non exécuté**. Aucune ressource Azure n'a été créée
-pour ce scénario. Ce document décrit ce qui sera fait, dans quel ordre, et ce qui
+Statut au 30/11/2026 : **préparé, non exécuté**. Le socle est provisionné (rapport de
+la coordinatrice sur #30, 30/11) mais aucune règle d'alerte ni aucun groupe d'actions
+n'a été créé, et aucun trafic synthétique n'a été envoyé. Les seuils (20 %, 1 s,
+10 appels) restent à valider sur données réelles. Ce document décrit ce qui sera fait, dans quel ordre, et ce qui
 constitue une preuve. Il complète le [README](README.md) §4 et le
 [cahier de recette](../recette-azure.md).
 
@@ -35,8 +37,10 @@ déclenchement : ils prouvent seulement que le trafic synthétique a bien été 
 
 - [ ] Accès personnel d'Omar au groupe confirmé (rôles attendus : *Reader* +
       *Monitoring Contributor*, attribués le 28/11 ; à vérifier par une connexion réelle).
-- [ ] Socle déployé (Log Analytics `dscc-logs` avec plafond 0,2 Go/jour,
-      `dscc-insights` lié à l'espace) et API Container Apps déployée (E07 validé).
+- [x] Socle provisionné, rapporté par la coordinatrice le 30/11 : `dscc-insights`
+      lié à `dscc-logs`, plafond 0,2 Go/jour, rétention 30 jours, Cosmos DB Free Tier
+      400 RU/s ; coût rapporté 0 EUR (provisoire). Captures à joindre par R3.
+- [ ] API Container Apps déployée (E07 validé).
 - [ ] Au moins un appel `/predict/batch` visible dans `requests` (sinon la télémétrie
       n'arrive pas et l'alerte ne peut pas se déclencher).
 - [ ] **Accord budgétaire explicite** de la coordinatrice pour la règle d'alerte
