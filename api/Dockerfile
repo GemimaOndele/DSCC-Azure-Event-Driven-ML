@@ -21,6 +21,7 @@ RUN useradd --create-home --uid 10001 appuser
 COPY --from=builder /install /usr/local
 COPY api/main.py /app/main.py
 COPY model/model-${MODEL_VERSION}.onnx /app/model/model-${MODEL_VERSION}.onnx
+COPY model/features.json /app/model/features.json
 
 USER appuser
 EXPOSE 8000
