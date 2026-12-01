@@ -6,6 +6,10 @@ on:
         description: 'Type DEPLOY-DSCC after team budget and infrastructure approval'
         required: true
         type: string
+      image_digest:
+        description: 'Exact sha256 digest from the approved IBM 1.2.0 release'
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -13,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'DEPLOY-DSCC' && vars.AZURE_DEPLOY_ENABLED == 'true' && vars.MODEL_ARTIFACT_PUBLISH_APPROVED == 'true' && vars.ENABLE_GHCR == 'true'
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'DEPLOY-DSCC' && vars.AZURE_DEPLOY_ENABLED == 'true' && vars.IBM_MODEL_RELEASE_APPROVED == 'true' && vars.IBM_RELEASE_APPROVAL_REF != '' && vars.GHCR_REGISTRY_MODE == 'private' && vars.DSCC_EXPOSURE_APPROVAL == 'approved-synthetic-demo' && vars.ENABLE_GHCR != 'true' && vars.MODEL_ARTIFACT_PUBLISH_APPROVED != 'true'
     environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -32,21 +36,38 @@ jobs:
       - name: Validate configuration and artifact
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPROVED_DIGEST: ${{ inputs.image_digest }}
         run: |
           set -euo pipefail
           test -n "$AZURE_RG" && test -n "$CONTAINER_APP" && test -n "$FUNCTION_APP" && test -n "$AZURE_SUBSCRIPTION"
           test -f functions/host.json && test -f functions/requirements.txt && test -f model/features.json
-          IMAGE="ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')/churn-api:sha-$GITHUB_SHA"
+          REPOSITORY="$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')/churn-api"
+          IMAGE="ghcr.io/$REPOSITORY:sha-$GITHUB_SHA"
+          [[ "$APPROVED_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker pull "$IMAGE"
           DIGEST="$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE")"
+          test "$DIGEST" = "ghcr.io/$REPOSITORY@$APPROVED_DIGEST"
+          test "$(docker inspect --format='{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE")" = "$GITHUB_SHA"
+          test "$(docker inspect --format='{{index .Config.Labels "org.opencontainers.image.version"}}' "$IMAGE")" = "1.2.0"
+          test "$(docker inspect --format='{{index .Config.Labels "io.dscc.source.sha256"}}' "$IMAGE")" = "16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91"
+          CID="$(docker create "$DIGEST")"
+          trap 'docker rm "$CID" >/dev/null 2>&1 || true; docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          docker cp "$CID:/app/model/features.json" "$RUNNER_TEMP/ibm-features.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          old = json.loads(Path("model/features.json").read_text())
+          candidate = json.loads((Path(os.environ["RUNNER_TEMP"]) / "ibm-features.json").read_text())
+          assert candidate["model_version"] == "1.2.0"
+          assert candidate["feature_count"] == 19
+          assert candidate["features"] == old["features"]
+          assert candidate["source_dataset"] == "Official IBM Telco Customer Churn sample (candidate)"
+          PY
+          cp "$RUNNER_TEMP/ibm-features.json" functions/contract/features.json
           echo "IMAGE_DIGEST=$DIGEST" >> "$GITHUB_ENV"
-          VERSION="$(python -c 'import json; print(json.load(open("model/features.json"))["model_version"])')"
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test -f "model/model-$VERSION.onnx"
-          cmp model/features.json functions/contract/features.json
-          echo "EXPECTED_MODEL_VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "RELEASE_VERSION=$VERSION+${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
+          echo "EXPECTED_MODEL_VERSION=1.2.0" >> "$GITHUB_ENV"
+          echo "RELEASE_VERSION=1.2.0+${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
           (cd functions && zip -qr "$RUNNER_TEMP/functions.zip" . -x 'tests/*' 'fixtures/*' '*__pycache__*' 'local.settings.json*' '.gitignore')
       - uses: azure/login@v2
         with:
@@ -69,7 +90,7 @@ jobs:
       - name: Update existing Container App and verify the release
         run: |
           set -euo pipefail
-          az containerapp update -g "$AZURE_RG" -n "$CONTAINER_APP" --image "$IMAGE_DIGEST" --set-env-vars "API_VERSION=$RELEASE_VERSION" "MODEL_VERSION=$EXPECTED_MODEL_VERSION" --only-show-errors --output none
+          az containerapp update -g "$AZURE_RG" -n "$CONTAINER_APP" --image "$IMAGE_DIGEST" --set-env-vars "API_VERSION=$RELEASE_VERSION" "MODEL_VERSION=$EXPECTED_MODEL_VERSION" "MODEL_PATH=/app/model/model-1.2.0.onnx" --only-show-errors --output none
           FQDN="$(az containerapp show -g "$AZURE_RG" -n "$CONTAINER_APP" --query properties.configuration.ingress.fqdn -o tsv)"
           for i in $(seq 1 12); do
             if curl --fail --silent --show-error --max-time 15 "https://$FQDN/health" > "$RUNNER_TEMP/health.json" &&
