@@ -33,6 +33,9 @@ jobs:
       GHCR_REGISTRY_MODE: ${{ vars.GHCR_REGISTRY_MODE }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - name: Validate configuration and artifact
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -42,17 +45,24 @@ jobs:
           test -n "$AZURE_RG" && test -n "$CONTAINER_APP" && test -n "$FUNCTION_APP" && test -n "$AZURE_SUBSCRIPTION"
           test -f functions/host.json && test -f functions/requirements.txt && test -f model/features.json
           REPOSITORY="$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')/churn-api"
-          IMAGE="ghcr.io/$REPOSITORY:sha-$GITHUB_SHA"
           [[ "$APPROVED_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          IMAGE="ghcr.io/$REPOSITORY@$APPROVED_DIGEST"
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          CID=""
+          cleanup() {
+            if [[ -n "$CID" ]]; then docker rm "$CID" >/dev/null 2>&1 || true; fi
+            docker logout ghcr.io >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
           docker pull "$IMAGE"
           DIGEST="$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE")"
           test "$DIGEST" = "ghcr.io/$REPOSITORY@$APPROVED_DIGEST"
-          test "$(docker inspect --format='{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE")" = "$GITHUB_SHA"
+          REVISION="$(docker inspect --format='{{index .Config.Labels "org.opencontainers.image.revision"}}' "$IMAGE")"
+          [[ "$REVISION" =~ ^[a-f0-9]{40}$ ]]
+          git merge-base --is-ancestor "$REVISION" "$GITHUB_SHA"
           test "$(docker inspect --format='{{index .Config.Labels "org.opencontainers.image.version"}}' "$IMAGE")" = "1.2.0"
           test "$(docker inspect --format='{{index .Config.Labels "io.dscc.source.sha256"}}' "$IMAGE")" = "16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91"
           CID="$(docker create "$DIGEST")"
-          trap 'docker rm "$CID" >/dev/null 2>&1 || true; docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
           docker cp "$CID:/app/model/features.json" "$RUNNER_TEMP/ibm-features.json"
           python - <<'PY'
           import json, os
@@ -68,8 +78,13 @@ jobs:
           {
             echo "IMAGE_DIGEST=$DIGEST"
             echo "EXPECTED_MODEL_VERSION=1.2.0"
-            echo "RELEASE_VERSION=1.2.0+${GITHUB_SHA:0:12}"
+            echo "RELEASE_VERSION=1.2.0+${REVISION:0:12}"
           } >> "$GITHUB_ENV"
+          {
+            echo "Image source commit: $REVISION"
+            echo "Functions deployment commit: $GITHUB_SHA"
+            echo "Approved image: $DIGEST"
+          } >> "$GITHUB_STEP_SUMMARY"
           (cd functions && zip -qr "$RUNNER_TEMP/functions.zip" . -x 'tests/*' 'fixtures/*' '*__pycache__*' 'local.settings.json*' '.gitignore')
       - uses: azure/login@v2
         with:
