@@ -1,0 +1,47 @@
+name: DSCC IBM candidate integration (no publication)
+on:
+  pull_request:
+    paths:
+      - 'model/train.py'
+      - 'model/train_ibm_candidate.py'
+      - 'tests/e2e/test_pipeline.py'
+      - '.github/workflows/ci-ibm-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ibm-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install model and integration dependencies
+        run: python -m pip install -r model/requirements.txt -r api/requirements-dev.txt -r functions/requirements.txt
+      - name: Train on official IBM sample and verify ONNX parity
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 2 \
+            https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv \
+            -o "$RUNNER_TEMP/ibm.csv"
+          echo "16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91  $RUNNER_TEMP/ibm.csv" | sha256sum -c -
+          python model/train_ibm_candidate.py --csv "$RUNNER_TEMP/ibm.csv" --output-dir "$RUNNER_TEMP/ibm-candidate"
+      - name: Verify the actual IBM ONNX model through FastAPI and pipeline
+        env:
+          API_VERSION: '1.2.0'
+          MODEL_VERSION: '1.2.0'
+          APPLICATIONINSIGHTS_CONNECTION_STRING: ''
+        run: |
+          set -euo pipefail
+          export MODEL_PATH="$RUNNER_TEMP/ibm-candidate/model-1.2.0.onnx"
+          cp "$RUNNER_TEMP/ibm-candidate/features.json" model/features.json
+          cp "$RUNNER_TEMP/ibm-candidate/features.json" functions/contract/features.json
+          python -m pytest tests/e2e/test_pipeline.py -v
+          echo 'IBM candidate integration verified; fake cloud stores and queue, no Azure deployment or model publication.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove temporary source and model files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ibm.csv" "$RUNNER_TEMP/ibm-candidate"
