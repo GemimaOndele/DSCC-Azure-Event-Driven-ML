@@ -41,7 +41,37 @@ aucune inférence n'existe, un état vide s'affiche. L'actualisation est suspend
 l'onglet est masqué, puis reprend dès qu'il redevient visible. Chart.js est épinglé
 (4.4.1) avec une empreinte SRI.
 
+## Source des données : Azure Functions `/api/recent`
+
+Le tableau de bord lit **uniquement** `GET <Function App>/api/recent` (fonction `recent`
+de `functions/function_app.py`), qui agrège les résultats du pipeline. Il ne parle
+**jamais** directement à l'API FastAPI du modèle (Container App) : celle-ci n'expose
+pas `/api/recent` et ne pose pas l'en-tête CORS du site statique.
+
+| Situation | Badge | Comportement |
+|---|---|---|
+| `apiBaseUrl` vide (état actuel du dépôt) ou `?mock=1` | « Données simulées » | `sample-recent.json` + un fichier fictif par cycle |
+| `apiBaseUrl` renseignée, API qui répond | « Données Azure » | données réelles, actualisées toutes les 30 s |
+| `apiBaseUrl` renseignée mais API jamais joignable (Function App pas encore déployée, CORS manquant…) | « Données simulées — API injoignable » | repli simulé + bandeau d'erreur, nouvel essai à chaque cycle ; bascule seule sur « Données Azure » dès que l'API répond |
+| API déjà vue puis panne ou payload hors contrat | « Données Azure » | dernières données réelles conservées + bandeau ; **jamais** de mélange réel/simulé |
+
+Le repli se désactive avec `fallbackToMock: false` dans `config.js`.
+
+Renseigner l'URL (une seule fois, quand la Function App existe) :
+
+```bash
+scripts/configure-dashboard.sh --from-azure func-<equipe> rg-projet-<equipe>
+# ou : scripts/configure-dashboard.sh https://func-<equipe>.azurewebsites.net
+# retour au simulé : scripts/configure-dashboard.sh --reset
+```
+
+Sans toucher au fichier, `?api=https://func-<equipe>.azurewebsites.net` permet aussi
+d'essayer une URL (seuls `*.azurewebsites.net` en HTTPS et `localhost`/`127.0.0.1` sont
+acceptés, pour qu'un lien piégé ne puisse pas afficher les données d'un tiers).
+
 ## Exécution locale (sans Azure)
+
+Mode simulé seul :
 
 ```bash
 py -3.12 -m http.server 8090 --bind 127.0.0.1 --directory web
@@ -53,8 +83,21 @@ En mode simulé, chaque actualisation ajoute un fichier fictif (`simulated_batch
 pour montrer le rafraîchissement automatique. Le badge « Données simulées » l'indique
 clairement : ces captures ne doivent **pas** servir de preuve Azure dans le rapport.
 
-Avec la Function App locale (`func start --script-root functions --port 7071`), mettre
-`apiBaseUrl: "http://localhost:7071"` dans `config.js` et
+**Connexion « réelle » locale, sans Azure** (Node 22, aucune dépendance) : un faux
+`/api/recent` au même contrat et avec la même règle CORS que la fonction `recent`,
+servi sur une autre origine que le site :
+
+```bash
+node scripts/dashboard-local.cjs
+# ouvrir http://127.0.0.1:8090/?api=http://127.0.0.1:7071  → badge « Données Azure »
+curl -X POST http://127.0.0.1:7071/_mock/add                   # nouvelle ligne au prochain cycle
+curl -X POST "http://127.0.0.1:7071/_mock/mode?value=down"     # panne : bandeau, données gardées
+curl -X POST "http://127.0.0.1:7071/_mock/mode?value=invalid"  # payload hors contrat
+curl -X POST "http://127.0.0.1:7071/_mock/mode?value=ok"
+```
+
+Avec la vraie Function App locale (`func start --script-root functions --port 7071`),
+ouvrir `http://127.0.0.1:8090/?api=http://127.0.0.1:7071` et mettre
 `DASHBOARD_ORIGIN=http://127.0.0.1:8090` dans `local.settings.json`.
 
 ## Déploiement sur `$web` (après #7)
@@ -72,7 +115,7 @@ az functionapp config appsettings set -n $FUNC -g $RG \
   --settings DASHBOARD_ORIGIN=$WEB_ORIGIN
 
 # 3. Renseigner l'URL de la Function App dans web/config.js
-#    apiBaseUrl: "https://$(az functionapp show -n $FUNC -g $RG --query defaultHostName -o tsv)"
+scripts/configure-dashboard.sh --from-azure $FUNC $RG
 
 # 4. Publier la page (identité Azure AD, pas de clé de compte)
 az storage blob upload-batch --account-name $ST --auth-mode login \
@@ -93,4 +136,19 @@ requête dans le navigateur.
 
 ## Tests automatisés
 
-`node --test tests/dashboard/test_data.cjs` : validation, dates, types, bornes, doublons, agrégats, taille du mode simulé. Le run 45884040393 a confirmé 16 tests réussis. Une recette navigateur et Azure reste nécessaire.
+```bash
+node --test tests/dashboard/test_data.cjs tests/dashboard/test_source.cjs tests/dashboard/test_local_api.cjs
+# recette navigateur (Chromium headless, ~20 s) ; ignorée si Playwright est absent
+npm install --no-save playwright && npx playwright install chromium
+node --test tests/dashboard/test_browser.cjs
+```
+
+- `test_data.cjs` : validation du contrat, dates, types, bornes, doublons, agrégats, taille du mode simulé ;
+- `test_source.cjs` : choix de la source (URL configurée, `?api=`, `?mock=1`, URL refusées) ;
+- `test_local_api.cjs` : le faux `/api/recent` respecte le contrat et la règle CORS de `recent` ;
+- `test_browser.cjs` : page réelle dans Chromium contre le faux `/api/recent` sur une autre
+  origine : badge « Données Azure », nouvelle ligne en moins d'un cycle sans recharger,
+  repli simulé si l'API est injoignable puis bascule automatique, données réelles gardées
+  en cas de panne, requête bloquée si le CORS n'autorise pas l'origine, `?mock=1` sans appel.
+
+Une recette Azure reste nécessaire une fois la Function App déployée (voir « Preuves à capturer »).
