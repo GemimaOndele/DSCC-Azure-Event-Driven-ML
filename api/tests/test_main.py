@@ -70,7 +70,7 @@ def test_prediction_and_api_routes() -> None:
     assert health.status_code == 200
     assert health.json()["model_loaded"] is True
     assert health.json()["model_load_time_ms"] >= 0
-    assert version.json() == {"api_version": "1.0.0", "model_version": "1.1.0"}
+    assert version.json() == {"api_version": "1.1.0", "model_version": "1.1.0"}
     assert response.status_code == 200
     assert response.json()["prediction"] in {"No", "Yes"}
     assert 0.0 <= response.json()["churn_probability"] <= 1.0

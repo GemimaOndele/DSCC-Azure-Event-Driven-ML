@@ -63,6 +63,46 @@ jobs:
           SIZE="$(docker image inspect dscc-api:ci --format '{{.Size}}')"
           echo "API image size: $SIZE bytes (limit 500000000)" >> "$GITHUB_STEP_SUMMARY"
           test "$SIZE" -lt 500000000
+      - name: Smoke test API container
+        if: hashFiles('api/Dockerfile') != ''
+        run: |
+          set -euo pipefail
+          docker run -d --name dscc-api-ci -p 18080:8000 dscc-api:ci
+          trap 'docker rm -f dscc-api-ci >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent --show-error http://127.0.0.1:18080/health > health.json; then
+              break
+            fi
+            test "$attempt" -lt 20
+            sleep 1
+          done
+          curl --fail --silent --show-error http://127.0.0.1:18080/version > version.json
+          python - <<'PY'
+          import json
+
+          with open("health.json", encoding="utf-8") as handle:
+              health = json.load(handle)
+          with open("version.json", encoding="utf-8") as handle:
+              version = json.load(handle)
+
+          assert health["status"] == "ok"
+          assert health["model_loaded"] is True
+          assert version == {"api_version": "1.1.0", "model_version": "1.1.0"}
+          PY
+          curl --fail --silent --show-error \
+            -H 'Content-Type: application/json' \
+            -d '{"customerID":"CI-CUSTOMER","gender":"Female","SeniorCitizen":0,"Partner":"Yes","Dependents":"No","tenure":12,"PhoneService":"Yes","MultipleLines":"No","InternetService":"DSL","OnlineSecurity":"No","OnlineBackup":"Yes","DeviceProtection":"No","TechSupport":"No","StreamingTV":"No","StreamingMovies":"No","Contract":"Month-to-month","PaperlessBilling":"Yes","PaymentMethod":"Electronic check","MonthlyCharges":55.0,"TotalCharges":660.0}' \
+            http://127.0.0.1:18080/predict > predict.json
+          python - <<'PY'
+          import json
+
+          with open("predict.json", encoding="utf-8") as handle:
+              prediction = json.load(handle)
+
+          assert prediction["prediction"] in {"No", "Yes"}
+          assert 0.0 <= prediction["churn_probability"] <= 1.0
+          assert prediction["model_version"] == "1.1.0"
+          PY
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('api-tests.xml') != ''
         with:
