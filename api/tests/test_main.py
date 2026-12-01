@@ -6,7 +6,7 @@ from api.main import DECISION_THRESHOLD, MAX_BATCH_ROWS, app
 
 
 CUSTOMER = {
-    "customerID": "7590-VHVEG",
+    "customerID": "DEMO-A001",
     "gender": "Female",
     "SeniorCitizen": 0,
     "Partner": "Yes",
@@ -30,7 +30,7 @@ CUSTOMER = {
 
 SECOND_CUSTOMER = {
     **CUSTOMER,
-    "customerID": "5575-GNVDE",
+    "customerID": "DEMO-A002",
     "gender": "Male",
     "Partner": "No",
     "tenure": 1,
@@ -44,7 +44,7 @@ SECOND_CUSTOMER = {
 
 THIRD_CUSTOMER = {
     **CUSTOMER,
-    "customerID": "4804-JKQVI",
+    "customerID": "DEMO-API003",
     "gender": "Male",
     "tenure": 48,
     "InternetService": "No",
@@ -111,9 +111,9 @@ def test_batch_predict_multi_client_csv_rows() -> None:
     assert body["latency_ms"] >= 0
     assert len(body["predictions"]) == 3
     assert [p["customerID"] for p in body["predictions"]] == [
-        "7590-VHVEG",
-        "5575-GNVDE",
-        "4804-JKQVI",
+        "DEMO-A001",
+        "DEMO-A002",
+        "DEMO-API003",
     ]
     for prediction in body["predictions"]:
         assert 0.0 <= prediction["churn_probability"] <= 1.0
