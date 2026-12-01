@@ -21,7 +21,7 @@ BATCH_RESPONSE = {
     "model_version": "1.1.0",
     "latency_ms": 12.3,
     "predictions": [
-        {"customerID": ["7590-VHVEG", "5575-GNVDE", "3668-QPYBK"][i], "prediction": "Yes", "label": 1,
+        {"customerID": ["DEMO-A001", "DEMO-A002", "DEMO-A003"][i], "prediction": "Yes", "label": 1,
          "churn_probability": 0.8, "confidence": 0.8}
         for i in range(3)
     ],
@@ -263,9 +263,9 @@ def test_rejection_does_not_expose_raw_cell_values():
     assert b"PRIVATE-CELL" not in next(iter(blobs.containers["rejected"].values()))[0]
 
 
-@pytest.mark.parametrize("bad_id", ["7590 VHVEG", "a/b"])
+@pytest.mark.parametrize("bad_id", ["DEMO A001", "a/b"])
 def test_dispatch_rejects_bad_id_before_queue(bad_id):
-    data = FIXTURE.read_bytes().replace(b"7590-VHVEG", bad_id.encode(), 1)
+    data = FIXTURE.read_bytes().replace(b"DEMO-A001", bad_id.encode(), 1)
     blobs, queue = InMemoryBlobStore({"batch_01.csv": data}), FakeQueue()
     outcome = dispatch({**EVENT, "size": len(data)}, settings=SETTINGS, blobs=blobs, queue=queue)
     assert outcome["status"] == "rejected" and not queue.messages
