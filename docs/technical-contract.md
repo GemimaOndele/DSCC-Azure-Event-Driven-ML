@@ -53,7 +53,7 @@ Storage queue: `inference-requests`. Its poison queue is `inference-requests-poi
 ### `POST /predict/batch` request (shape implemented in PR #17; illustrative incomplete row)
 
 ```json
-{"rows": [{"customerID": "7590-VHVEG", "gender": "Female", "tenure": 1}]}
+{"rows": [{"customerID": "DEMO-A001", "gender": "Female", "tenure": 1}]}
 ```
 
 *The final request **must** also carry the approved required model features.*
@@ -65,7 +65,7 @@ Storage queue: `inference-requests`. Its poison queue is `inference-requests-poi
   "model_version": "1.1.0",
   "latency_ms": 12.3,
   "predictions": [
-    {"customerID": "7590-VHVEG", "prediction": "Yes", "label": 1, "churn_probability": 0.73, "confidence": 0.73}
+    {"customerID": "DEMO-A001", "prediction": "Yes", "label": 1, "churn_probability": 0.73, "confidence": 0.73}
   ],
   "summary": {
     "rows": 1,
