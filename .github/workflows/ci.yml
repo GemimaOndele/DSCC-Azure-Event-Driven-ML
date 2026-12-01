@@ -8,9 +8,13 @@ on:
       - 'tests/e2e/**'
       - 'web/**'
       - 'tests/dashboard/**'
+      - 'scripts/dashboard-local.cjs'
+      - 'scripts/configure-dashboard.sh'
+      - '.github/workflows/ci-dashboard.yml'
       - 'tests/observability/**'
       - 'infra/observability.sh'
       - 'infra/trigger-alert.sh'
+      - 'infra/verify_deployment.py'
       - '.github/workflows/ci.yml'
       - '.github/workflows/deploy.yml'
       - '.github/workflows/azure-oidc-readonly.yml'
@@ -190,7 +194,7 @@ jobs:
         if: hashFiles('tests/e2e/test_pipeline.py') != '' && hashFiles('api/requirements-dev.txt') != '' && hashFiles('functions/requirements.txt') != ''
         run: |
           python -m pip install -r api/requirements-dev.txt -r functions/requirements.txt
-          python -m pytest tests/e2e/test_pipeline.py -q --junitxml=integration-tests.xml
+          python -m pytest tests/e2e/test_pipeline.py tests/e2e/test_deployment_readiness.py -q --junitxml=integration-tests.xml
       - uses: actions/upload-artifact@v4
         if: always() && hashFiles('integration-tests.xml') != ''
         with:
@@ -198,18 +202,38 @@ jobs:
           path: integration-tests.xml
   dashboard:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Require dashboard tests on main
         if: github.ref == 'refs/heads/main'
-        run: test -f tests/dashboard/test_data.cjs && test -f web/data.js
+        run: |
+          test -f tests/dashboard/test_data.cjs
+          test -f tests/dashboard/test_source.cjs
+          test -f tests/dashboard/test_local_api.cjs
+          test -f tests/dashboard/test_browser.cjs
+          test -f scripts/dashboard-local.cjs
+          test -f scripts/configure-dashboard.sh
+          test -f web/data.js
       - uses: actions/setup-node@v4
         if: hashFiles('tests/dashboard/test_data.cjs') != ''
         with:
           node-version: '22'
       - name: Dashboard tests
         if: hashFiles('tests/dashboard/test_data.cjs') != ''
-        run: node --check web/app.js && node --test tests/dashboard/test_data.cjs
+        run: |
+          node --check web/app.js
+          node --check scripts/dashboard-local.cjs
+          bash -n scripts/configure-dashboard.sh
+          node --test tests/dashboard/test_data.cjs tests/dashboard/test_source.cjs tests/dashboard/test_local_api.cjs
+      - name: Install pinned browser test dependencies
+        if: hashFiles('tests/dashboard/test_browser.cjs') != ''
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Dashboard browser tests
+        if: hashFiles('tests/dashboard/test_browser.cjs') != ''
+        run: node --test tests/dashboard/test_browser.cjs
   observability:
     runs-on: ubuntu-latest
     steps:
@@ -227,7 +251,8 @@ jobs:
     needs: [workflow-lint, api, pipeline, training, integration, dashboard, observability]
     # The trained artifact has separate publication rights from the source data.
     # Retain human opt-in; do not infer authorization from a branch publication.
-    if: github.ref == 'refs/heads/main' && vars.ENABLE_GHCR == 'true' && vars.MODEL_ARTIFACT_PUBLISH_APPROVED == 'true'
+    # Historical 1.1.0 release is retired. IBM 1.2.0 uses the separate manual release workflow.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
