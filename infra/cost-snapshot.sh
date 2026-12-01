@@ -21,7 +21,8 @@ RG="${DSCC_RG:-rg-projet-g2cc}"
 LAW="${DSCC_LOG_WORKSPACE:-dscc-logs}"
 COSMOS="${DSCC_COSMOS:-dscc-g2cc-20261126}"
 SCOPE="/subscriptions/$DSCC_SUBSCRIPTION/resourceGroups/$RG"
-API_VERSION="${DSCC_COST_API_VERSION:-2023-11-01}"
+# 2025-03-01 + agrégat PreTaxCost : combinaison vérifiée sur rg-projet-g2cc le 01/12.
+API_VERSION="${DSCC_COST_API_VERSION:-2025-03-01}"
 
 [[ "$(az account show --query id -o tsv)" == "$DSCC_SUBSCRIPTION" ]] || {
   echo "Wrong subscription; nothing read." >&2; exit 2;
@@ -29,29 +30,41 @@ API_VERSION="${DSCC_COST_API_VERSION:-2023-11-01}"
 
 cost_query() {  # $1 = granularity (None|Daily), $2 = grouping JSON
   local body
-  body=$(printf '{"type":"ActualCost","timeframe":"Custom","timePeriod":{"from":"%sT00:00:00Z","to":"%sT23:59:59Z"},"dataset":{"granularity":"%s","aggregation":{"totalCost":{"name":"Cost","function":"Sum"}},"grouping":%s}}' \
+  body=$(printf '{"type":"ActualCost","timeframe":"Custom","timePeriod":{"from":"%sT00:00:00Z","to":"%sT23:59:59Z"},"dataset":{"granularity":"%s","aggregation":{"totalCost":{"name":"PreTaxCost","function":"Sum"}},"grouping":%s}}' \
     "$START" "$END" "$1" "$2")
-  az rest --method post \
-    --url "https://management.azure.com$SCOPE/providers/Microsoft.CostManagement/query?api-version=$API_VERSION" \
-    --body "$body" -o json
+  local out
+  # An API error (401/403, bad version...) stops the snapshot: it is NOT "no cost".
+  if ! out=$(az rest --method post \
+      --url "https://management.azure.com$SCOPE/providers/Microsoft.CostManagement/query?api-version=$API_VERSION" \
+      --body "$body" -o json); then
+    echo "ERREUR Cost Management (api-version $API_VERSION) : relevé interrompu, ce n'est pas un coût nul." >&2
+    exit 1
+  fi
+  printf '%s' "$out"
 }
 print_rows() {
   python3 -c '
 import json, sys
-props = json.load(sys.stdin)["properties"]
+try:
+    props = json.load(sys.stdin)["properties"]
+    props["columns"], props["rows"]
+except (ValueError, KeyError, TypeError):
+    sys.exit("ERREUR : réponse Cost Management inattendue, relevé non exploitable.")
 cols = [c["name"] for c in props["columns"]]
 print("\t".join(cols))
 for row in props["rows"]:
     print("\t".join(str(v) for v in row))
 if not props["rows"]:
-    print("(aucune ligne : pas encore de coût imputé sur la période)")'
+    print("AUCUNE DONNÉE (réponse valide, 0 ligne) : pas encore de coût imputé sur la période")'
 }
 
 echo "=== Relevé E10 — groupe $RG — période $START → $END — lu le $(date -u +%Y-%m-%dT%H:%M:%SZ) UTC"
 echo "--- 1. Coût réel par service"
-cost_query None '[{"type":"Dimension","name":"ServiceName"}]' | print_rows
+by_service="$(cost_query None '[{"type":"Dimension","name":"ServiceName"}]')"
+print_rows <<<"$by_service"
 echo "--- 2. Coût réel par jour"
-cost_query Daily '[]' | print_rows
+by_day="$(cost_query Daily '[]')"
+print_rows <<<"$by_day"
 echo "--- 3. Budgets du groupe"
 az rest --method get \
   --url "https://management.azure.com$SCOPE/providers/Microsoft.Consumption/budgets?api-version=2023-05-01" \

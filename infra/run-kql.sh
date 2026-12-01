@@ -29,11 +29,20 @@ else
 fi
 (( ${#files[@]} )) || { echo "No query file matched." >&2; exit 2; }
 
+failed=()
 for file in "${files[@]}"; do
   query="$(grep -v '^[[:space:]]*//' "$file" | sed '/^[[:space:]]*$/d')"
   echo "=== $(basename "$file") — $(date -u +%Y-%m-%dT%H:%M:%SZ) UTC, timespan $TIMESPAN"
   if ! az monitor log-analytics query -w "$WID" --analytics-query "$query" \
         --timespan "$TIMESPAN" -o table; then
-    echo "(échec de la requête : table absente tant qu'aucune donnée n'a été ingérée ?)" >&2
+    echo "ÉCHEC : $(basename "$file") (table absente tant qu'aucune donnée n'a été ingérée ?)" >&2
+    failed+=("$(basename "$file")")
   fi
 done
+# Keep running the other queries, but never report success if one failed:
+# an empty or failed run must not be read as evidence for E09.
+if (( ${#failed[@]} )); then
+  echo "${#failed[@]}/${#files[@]} requête(s) en échec : ${failed[*]}" >&2
+  exit 1
+fi
+echo "${#files[@]}/${#files[@]} requête(s) exécutée(s) sans erreur."

@@ -33,10 +33,14 @@ bash infra/cost-snapshot.sh 2026-11-01 2026-11-30  # mois de novembre, pour T0
 ```
 
 Le script interroge l'API Cost Management au périmètre `rg-projet-g2cc`
-(`POST …/providers/Microsoft.CostManagement/query`, type `ActualCost`, requête en
-lecture seule), puis affiche : coût par service, coût par jour, budgets (montant et
+(`POST …/providers/Microsoft.CostManagement/query`, `api-version=2025-03-01`, type
+`ActualCost`, agrégat `PreTaxCost` : combinaison vérifiée sur le groupe le 01/12 ;
+requête en lecture seule), puis affiche : coût par service, coût par jour, budgets (montant et
 consommation), plafond de `dscc-logs` et Free Tier Cosmos. Il ne crée ni ne modifie
-rien (vérifié hors ligne par `tests/observability/test_guards.sh`). Le rôle *Reader*
+rien (vérifié hors ligne par `tests/observability/test_guards.sh`). Une erreur de
+l'API arrête le relevé avec un code non nul et le message « ERREUR Cost Management » ;
+une réponse valide sans ligne est affichée « AUCUNE DONNÉE » : les deux ne doivent
+jamais être confondus avec un coût nul. Le rôle *Reader*
 au groupe suffit en principe pour lire les coûts ; si l'API répond 401/403, faire le
 relevé dans le portail (*Cost Management → Analyse des coûts*, mêmes regroupements).
 

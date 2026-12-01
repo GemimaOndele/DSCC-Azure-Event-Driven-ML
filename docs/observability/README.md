@@ -165,6 +165,10 @@ DSCC_SUBSCRIPTION="<abonnement>" bash infra/run-kql.sh          # toutes les req
 DSCC_SUBSCRIPTION="<abonnement>" bash infra/run-kql.sh q5b q2   # sélection par préfixe
 ```
 
+Si une requête échoue, les suivantes sont quand même exécutées, mais le script se
+termine avec un code non nul et liste les requêtes en échec : un tel passage ne vaut
+pas preuve.
+
 ## 4. Alerte métier E09 (mise à jour du 01/12)
 
 Script : [`infra/observability.sh`](../../infra/observability.sh). Il ne crée **qu'une**

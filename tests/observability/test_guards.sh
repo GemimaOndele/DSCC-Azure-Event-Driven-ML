@@ -15,14 +15,19 @@ case "$*" in
   'monitor log-analytics workspace show '*"workspaceCapping.dailyQuotaGb"*) echo 0.2 ;;
   'monitor log-analytics workspace show '*"customerId"*) echo 00000000-test-workspace ;;
   'monitor log-analytics workspace show '*) echo /test/workspace ;;
-  'monitor log-analytics query '*) echo "row" ;;
+  'monitor log-analytics query '*)
+    if [[ -n "${DSCC_TEST_KQL_FAIL:-}" && "$*" == *"$DSCC_TEST_KQL_FAIL"* ]]; then echo "BadArgumentError" >&2; exit 1; fi
+    echo "row" ;;
   'monitor app-insights component show '*"workspaceResourceId"*) echo "${DSCC_TEST_WORKSPACE:-/test/workspace}" ;;
   'containerapp show '*) echo dscc-api ;;
   'monitor action-group show '*) echo "${DSCC_TEST_AG-/test/dscc-admin-notifications}" ;;
   'monitor scheduled-query list '*) echo "${DSCC_TEST_EXISTING:-}" ;;
   'monitor scheduled-query create '*) ;;
   'monitor scheduled-query show '*) echo dscc-api-errors-latency ;;
-  'rest --method post '*) echo '{"properties":{"columns":[{"name":"Cost"},{"name":"ServiceName"}],"rows":[[0.0,"Storage"]]}}' ;;
+  'rest --method post '*)
+    [[ -z "${DSCC_TEST_COST_FAIL:-}" ]] || { echo "AuthorizationFailed" >&2; exit 1; }
+    if [[ -n "${DSCC_TEST_COST_EMPTY:-}" ]]; then echo '{"properties":{"columns":[{"name":"PreTaxCost"}],"rows":[]}}'
+    else echo '{"properties":{"columns":[{"name":"PreTaxCost"},{"name":"ServiceName"}],"rows":[[0.0,"Storage"]]}}'; fi ;;
   'rest --method get '*) echo budget ;;
   'cosmosdb show '*) echo cosmos ;;
   *) echo "Unexpected command: $*" >&2; exit 99 ;;
@@ -94,7 +99,24 @@ unset DSCC_ALERT_APPROVAL
 bash infra/run-kql.sh > /dev/null
 test "$(grep -c 'log-analytics query' "$DSCC_TEST_LOG")" = "$(ls docs/observability/kql/log-analytics/q*.kql | wc -l)"
 bash infra/run-kql.sh q5b > /dev/null
-bash infra/cost-snapshot.sh 2026-12-01 2026-12-07 > /dev/null
+# One failing query: the others still run, but the script exits non-zero.
+: > "$DSCC_TEST_LOG"
+if DSCC_TEST_KQL_FAIL=MaxDequeueCount bash infra/run-kql.sh > /dev/null 2>&1; then
+  echo "run-kql.sh reported success despite a failed query" >&2; exit 1
+fi
+test "$(grep -c 'log-analytics query' "$DSCC_TEST_LOG")" = "$(ls docs/observability/kql/log-analytics/q*.kql | wc -l)"
+out="$(bash infra/cost-snapshot.sh 2026-12-01 2026-12-07)"
+grep -q 'api-version=2025-03-01' "$DSCC_TEST_LOG"
+grep -q '"name":"PreTaxCost"' "$DSCC_TEST_LOG"
+grep -q 'Storage' <<<"$out"
+# No data (valid empty answer) is reported as such, distinct from an error.
+out="$(DSCC_TEST_COST_EMPTY=1 bash infra/cost-snapshot.sh 2026-12-01 2026-12-07)"
+grep -q 'AUCUNE DONNÉE' <<<"$out"
+if DSCC_TEST_COST_FAIL=1 bash infra/cost-snapshot.sh 2026-12-01 2026-12-07 > "$tmp/cost.out" 2>&1; then
+  echo "cost-snapshot.sh reported success despite an API error" >&2; exit 1
+fi
+grep -q 'ERREUR Cost Management' "$tmp/cost.out"
+if grep -q 'AUCUNE DONNÉE' "$tmp/cost.out"; then echo "API error shown as no data" >&2; exit 1; fi
 if bash infra/cost-snapshot.sh 2026/12/01 2026-12-07 2>/dev/null; then exit 1; fi
 if grep -q "$mutating\|create\|delete\|rest --method put\|rest --method patch" "$DSCC_TEST_LOG"; then
   echo "Read-only script issued a mutating command" >&2; exit 1
