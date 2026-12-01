@@ -100,3 +100,7 @@ Sur le dépôt local, le dashboard peut être présenté indépendamment du mod�
 | 9:15–10:00 | Bilan et limites |
 
 Ne pas présenter une CI candidate comme main verte, un socle comme application déployée, ou une alerte Smart Detection comme E09. Les captures, durées individuelles et résultats cloud manquants doivent être renseignés après observation, jamais inventés.
+
+## 8. Addendum du 1er décembre — clôture R1
+
+Ce document reste le relevé daté du 30/11. Depuis, la PR #18 a été fusionnée dans `main` (`9f5882b`) et le [run 46462480201](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46462480201) est vert avec sept jobs réussis ; `publish` reste ignoré. Les lignes 21 et 70 ci-dessus (« #18 ouverte », « En attente #18 ») décrivent l'état au 30/11 et ne sont plus à citer comme état courant. Aucune autorisation de données/artefact ni aucun digest de release n'existe pour autant ; voir `docs/elias-release-readiness-2026-12-01.md`.

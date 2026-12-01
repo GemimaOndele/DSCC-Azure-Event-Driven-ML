@@ -163,8 +163,8 @@ mesure détaillée ; ce garde-fou ne remplace pas la latence HTTP/Azure.
 - Run intégré correspondant : [46451793917](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46451793917)
   — job `training` vert avec la même sélection de sept tests ; `workflow-lint`,
   `api`, `pipeline`, `integration`, `dashboard` et `observability` sont verts,
-  `publish` reste ignoré. GitHub indique `mergeable: clean` et la PR #18 reste
-  ouverte.
+  `publish` reste ignoré. GitHub indiquait `mergeable: clean` à cette date ; la
+  PR #18 était alors encore ouverte (fusionnée depuis dans `main`).
 - Run CI officiel consigné : **46419256684** (30/11/2026, tête `2d566c0` de
   `feat/ml-training`) — job `training-tests` de
   [CI - ML API and training](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46419256684),
@@ -190,9 +190,9 @@ mesure détaillée ; ce garde-fou ne remplace pas la latence HTTP/Azure.
   sur `1.0.0`.
 - État GitHub au 30/11/2026 : le conflit d'ajout sur
   `.github/workflows/ci-ml.yml` est résolu en conservant la sélection à six
-  tests, et `main` (`01b3753`) inclut désormais la PR #22. La PR #18 reste
-  **ouverte et non fusionnée** : `1.1.0` n'est donc toujours pas intégré dans
-  `main` via cette PR.
+  tests, et `main` (`01b3753`) inclut désormais la PR #22. La PR #18 était alors
+  ouverte ; elle a été fusionnée depuis dans `main` (`9f5882b`), où `1.1.0` est
+  désormais intégré.
 - **Aucune validation Azure n'a été effectuée.** La clarification de Gemima
   confirme un usage pédagogique dans le cadre du cours ; elle ne vaut **pas**
   autorisation de diffusion externe du classeur ou du modèle.
@@ -213,8 +213,8 @@ mesure détaillée ; ce garde-fou ne remplace pas la latence HTTP/Azure.
 Le conflit de fusion de `.github/workflows/ci-ml.yml` est résolu sur
 `feat/ml-training` sans écraser la sélection à six tests, et la sélection du job
 `training` de `.github/workflows/ci.yml` a été alignée. La PR #22 a été fusionnée
-indépendamment dans `main` (`01b3753`) ; la PR #18 reste **ouverte et non
-fusionnée** et l'issue #4 reste ouverte jusqu'à l'acceptation et à la fusion.
+indépendamment dans `main` (`01b3753`) ; la PR #18 a été fusionnée ensuite
+(`9f5882b`) et l'issue #4 reste ouverte jusqu'à la clôture des droits.
 Le passage à `1.1.0` est cohérent avec le contrat #14, l'API #17, le worker #21
 et la CI #23. Aucune validation Azure n'est revendiquée et les variables de
 publication/dataset restent désactivées. Cette note n'est pas une approbation.
@@ -222,10 +222,27 @@ publication/dataset restent désactivées. Cette note n'est pas une approbation.
 Suite à la revue d'Omar sur `0cb0b9e` (30/11/2026), `model/prepare_data.py`
 écrit désormais explicitement les fins de ligne en CRLF et un test hors dataset
 vérifie que le hash préparé est indépendant de l'OS ; la sélection CI passe à
-sept tests hors dataset. La dernière CI de `main` après la fusion #30
-(`5fa01c5`), [run 46443285907](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46443285907),
-échoue uniquement au prérequis `training` (lot #18 non encore intégré) : les six
-autres jobs réussissent et `publish` reste ignoré. Les droits de diffusion du
-`model/model-1.1.0.joblib` (artefact dérivé) restent à résoudre avant fusion,
-comme le corps de la PR #18 l'indique. Aucune approbation ni fusion n'est
-effectuée depuis cette branche.
+sept tests hors dataset. La CI de `main` après la fusion #18 (`9f5882b`),
+[run 46462480201](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46462480201),
+est **success** : sept jobs réussis et `publish` ignoré par les garde-fous.
+Les droits de diffusion du `model/model-1.1.0.joblib` (artefact dérivé) restent
+à résoudre avant toute publication. Aucune publication GHCR finale ni aucun
+déploiement ne sont revendiqués.
+
+## 8. Contrôle du 1er décembre 2026 (R1)
+
+Sans téléchargement du classeur, sur `origin/main` `9f5882b` et Python 3.12.10 :
+
+- `py -3.12 -m ruff check model api` : `All checks passed!` ;
+- sélection hors dataset de `ci.yml` : **7 passed, 4 deselected** ;
+- `py -3.12 -m pytest api/tests -q` : **16 passed**, deux avertissements de
+  dépendances (Starlette, `pkg_resources`) ;
+- `benchmark_cpu.py` : 1 ligne → moyenne 0,1086 ms / p95 0,1165 ms ; 100 lignes
+  → moyenne 0,2934 ms / p95 0,3348 ms (ONNX CPU seul, critère < 1 s respecté).
+  Les mesures du 28/11 restent des relevés historiques distincts ;
+- quatre tests restent désélectionnés : l'un d'eux télécharge réellement le
+  classeur épinglé dans un dossier temporaire. Ne pas l'exécuter sans
+  autorisation écrite. Le « 11 passed » du 30/11 supposait un classeur déjà
+  préparé localement ;
+
+Détails, runbook GHCR privé et fiche digest : `docs/elias-release-readiness-2026-12-01.md`.

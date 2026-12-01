@@ -80,4 +80,17 @@ La PR #19, tête ccb406c, a été approuvée par Elias et par la coordinatrice s
 | 30/11 | CI de `main` | [Run 46443285907](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46443285907) : échec uniquement au prérequis `training` (lot #18 non intégré) ; six autres jobs réussis, `publish` ignoré |
 | 30/11 | #18 CI après CRLF | Tête `d072197`, [46451774126](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46451774126) et [46451793717](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46451793717) : `training-tests` vert, Ruff vert, **7 passed / 4 deselected** ; [46451793917](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46451793917) intégrée : tous les jobs verts, `publish` ignoré, `mergeable: clean` |
 
-Réserves inchangées : `DATASET_USE_APPROVED` et `MODEL_ARTIFACT_PUBLISH_APPROVED` désactivés ; droits de diffusion du `model-1.1.0.joblib` à résoudre avant fusion de #18. Aucune validation Azure, aucune publication ni déploiement revendiqués.
+Réserves inchangées : `DATASET_USE_APPROVED` et `MODEL_ARTIFACT_PUBLISH_APPROVED` désactivés ; droits de diffusion du `model-1.1.0.joblib` à résoudre avant toute publication. Aucune validation Azure, aucune publication ni déploiement revendiqués.
+
+### Point de contrôle du 1er décembre — R1
+
+| Périmètre | Résultat vérifié |
+|---|---|
+| Fusion #18 et CI `main` | `origin/main` `9f5882b` ; [run 46462480201](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46462480201) **success**, sept jobs verts, `publish` ignoré |
+| Variables GitHub | `gh api repos/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/variables` : seul `AZURE_DEPLOY_ENABLED=false` ; `ENABLE_GHCR` et `MODEL_ARTIFACT_PUBLISH_APPROVED` absentes |
+| Contrôles locaux R1 (Python 3.12.10) | `ruff check model api` vert ; ML **7 passed / 4 deselected** sans téléchargement ; API **16 passed** ; benchmark ONNX 1 ligne 0,1086 ms / p95 0,1165 ms, 100 lignes 0,2934 ms / p95 0,3348 ms |
+| Droits | Aucune autorisation écrite reçue ; trois portées distinctes toujours ouvertes ; garde-fous maintenus désactivés |
+| GHCR | Aucun digest de release ; publication prévue en privé si autorisation, digest à transmettre dans #5/#8 |
+| Durée réelle Elias | À renseigner par Elias dans le Word collaboratif (non déduite des durées CI) |
+
+Détail, commandes et fiche digest : `docs/elias-release-readiness-2026-12-01.md`. Le test `test_clean_environment_fetches_and_prepares_pinned_source` télécharge réellement le classeur : il fait partie des quatre tests désélectionnés et ne doit pas être lancé avant autorisation.

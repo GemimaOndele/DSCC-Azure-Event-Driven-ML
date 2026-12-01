@@ -4,8 +4,8 @@ ECE Paris · MSc 2 Artificial Intelligence · Distributed Systems and Cloud Comp
 Team: Gémima ONDELE POUROU, Yaye Aminata DIAGNE, Elias CREMNITER, Omar KRARTI  
 Defense: 2 December 2026.
 
-> Shared integration README, proposed for review. The feature branches are not yet merged or deployed.
-> Final feature selection and dataset/artifact authorization remain pending.
+> Shared integration README. All feature branches are merged into `main`; no application deployment is claimed.
+> Dataset and artifact authorization remain pending; see docs/elias-release-readiness-2026-12-01.md.
 
 ## Purpose
 
