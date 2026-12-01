@@ -6,11 +6,15 @@
   "use strict";
 
   const config = Object.assign(
-    { apiBaseUrl: "", recentPath: "/api/recent", refreshSeconds: 30, requestTimeoutMs: 10000 },
+    {
+      apiBaseUrl: "", recentPath: "/api/recent", refreshSeconds: 30,
+      requestTimeoutMs: 10000, fallbackToMock: true,
+    },
     window.DSCC_CONFIG || {}
   );
-  const params = new URLSearchParams(window.location.search);
-  const mockMode = params.get("mock") === "1" || !config.apiBaseUrl;
+  // Source : Function App Azure (GET /api/recent) ou mode simulé (voir data.js).
+  const source = window.DSCC_DATA.resolveSource(config, window.location.search);
+  const mockMode = source.mode === "mock";
   const refreshMs = Math.max(5, Number(config.refreshSeconds) || 30) * 1000;
 
   const $ = (id) => document.getElementById(id);
@@ -22,6 +26,7 @@
   let nextRefreshAt = 0;
   let inFlight = false;
   let mockTick = 0;
+  let liveSeen = false; // l'API réelle a-t-elle déjà répondu correctement ?
 
   // ---------- Récupération des données ----------
 
@@ -48,14 +53,54 @@
     }
   }
 
-  async function loadRecent() {
-    if (!mockMode) {
-      return fetchJson(config.apiBaseUrl.replace(/\/$/, "") + config.recentPath);
-    }
+  async function loadMock() {
     // Mode simulé : jeu d'exemple + un fichier fictif ajouté à chaque
     // actualisation, pour montrer le rafraîchissement sans Azure.
     const sample = await fetchJson("sample-recent.json");
     return window.DSCC_DATA.mockRecent(sample, mockTick++, simulatedResult);
+  }
+
+  // Renvoie { items, warning }. warning est affiché dans le bandeau sans bloquer le rendu.
+  async function loadRecent() {
+    if (mockMode) {
+      setBadge("mock");
+      return { items: normalise(await loadMock()), warning: "" };
+    }
+    try {
+      const items = normalise(await fetchJson(source.url));
+      liveSeen = true;
+      setBadge(source.local ? "local" : "live");
+      return { items, warning: "" };
+    } catch (error) {
+      // Une fois l'API joignable, on ne mélange jamais réel et simulé : on garde
+      // les dernières données réelles et on signale l'erreur (voir refresh()).
+      if (liveSeen || !config.fallbackToMock) throw error;
+      setBadge("fallback");
+      return {
+        items: normalise(await loadMock()),
+        warning: `API ${source.url} injoignable (${error.message || error}) ; ` +
+          "données simulées affichées en attendant. Nouvel essai à la prochaine actualisation.",
+      };
+    }
+  }
+
+  const BADGES = {
+    pending: ["Connexion à l'API…", "badge-pending"],
+    live: ["Données Azure", "badge-live"],
+    // API locale (banc scripts/dashboard-local.cjs ou func start) : ce n'est pas le cloud.
+    local: ["API locale (test, pas Azure)", "badge-pending"],
+    mock: ["Données simulées", "badge-mock"],
+    fallback: ["Données simulées — API injoignable", "badge-mock"],
+  };
+
+  function setBadge(kind) {
+    const [text, className] = BADGES[kind];
+    const badge = $("source-badge");
+    badge.textContent = text;
+    badge.classList.remove("badge-live", "badge-mock", "badge-pending");
+    badge.classList.add(className);
+    badge.dataset.source = kind;
+    badge.title = kind === "mock" ? "" : source.url;
   }
 
   function simulatedResult(index) {
@@ -194,6 +239,12 @@
     banner.hidden = !message;
   }
 
+  function showWarning(message) {
+    const banner = $("error-banner");
+    banner.textContent = message;
+    banner.hidden = !message;
+  }
+
   // ---------- Boucle d'actualisation ----------
 
   async function refresh() {
@@ -201,11 +252,11 @@
     inFlight = true;
     $("refresh-now").disabled = true;
     try {
-      const items = normalise(await loadRecent());
+      const { items, warning } = await loadRecent();
       renderKpis(items);
       renderTable(items);
       renderChart(items);
-      showError("");
+      showWarning(warning);
       $("last-update").textContent = `Actualisé à ${new Date().toLocaleTimeString("fr-FR")}`;
     } catch (error) {
       // On garde les dernières données affichées et on signale l'erreur.
@@ -226,9 +277,7 @@
   }
 
   function init() {
-    const badge = $("source-badge");
-    badge.textContent = mockMode ? "Données simulées" : "Données Azure";
-    badge.classList.add(mockMode ? "badge-mock" : "badge-live");
+    setBadge(mockMode ? "mock" : "pending");
     $("refresh-seconds").textContent = String(refreshMs / 1000);
     $("refresh-now").addEventListener("click", refresh);
     document.addEventListener("visibilitychange", () => {

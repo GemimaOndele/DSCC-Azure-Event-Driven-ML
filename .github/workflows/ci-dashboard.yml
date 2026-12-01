@@ -4,6 +4,8 @@ on:
     paths:
       - 'web/**'
       - 'tests/dashboard/**'
+      - 'scripts/dashboard-local.cjs'
+      - 'scripts/configure-dashboard.sh'
       - '.github/workflows/ci-dashboard.yml'
   workflow_dispatch:
 permissions:
@@ -17,4 +19,10 @@ jobs:
         with:
           node-version: '22'
       - run: node --check web/app.js
-      - run: node --test tests/dashboard/test_data.cjs
+      - run: node --check scripts/dashboard-local.cjs
+      - run: bash -n scripts/configure-dashboard.sh
+      - run: node --test tests/dashboard/test_data.cjs tests/dashboard/test_source.cjs tests/dashboard/test_local_api.cjs
+      # Recette navigateur (Chromium headless) contre le faux /api/recent local.
+      - run: npm install --no-save --no-package-lock playwright@1.49.1
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/dashboard/test_browser.cjs

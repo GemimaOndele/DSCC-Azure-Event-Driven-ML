@@ -52,5 +52,35 @@
     return { count: results.length, limit: sample.limit, results };
   }
   function modelVersions(items) { return [...new Set(items.map(item => item.modelVersion))]; }
-  return { normalise, weightedProbability, mockRecent, modelVersions };
+
+  // Origines acceptées pour le paramètre ?api= (tests locaux et Function App Azure).
+  // On refuse toute autre URL : un lien piégé ne peut pas afficher les données d'un tiers.
+  function allowedApiOverride(url) {
+    if (url.protocol === "https:" && url.hostname.endsWith(".azurewebsites.net")) return true;
+    return url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+  }
+  function parseBase(value) {
+    if (typeof value !== "string" || !value.trim()) return null;
+    let url;
+    try { url = new URL(value.trim()); } catch (error) { return null; }
+    if ((url.protocol !== "https:" && url.protocol !== "http:") || url.search || url.hash ||
+        url.username || url.password) return null;
+    return url;
+  }
+  // Choisit la source des données : Function App réelle (/api/recent) ou mode simulé.
+  // Ordre : ?mock=1 force le simulé ; ?api=<url autorisée> remplace config.apiBaseUrl ;
+  // sans URL valide, le tableau de bord reste en mode simulé.
+  function resolveSource(config, search) {
+    const params = new URLSearchParams(search || "");
+    if (params.get("mock") === "1") return { mode: "mock", url: null, reason: "forced" };
+    const override = parseBase(params.get("api"));
+    const base = override && allowedApiOverride(override) ? override : parseBase(config.apiBaseUrl);
+    if (!base) {
+      return { mode: "mock", url: null, reason: config.apiBaseUrl ? "invalid" : "not-configured" };
+    }
+    const path = "/" + String(config.recentPath || "/api/recent").replace(/^\/+/, "");
+    const local = base.hostname === "localhost" || base.hostname === "127.0.0.1";
+    return { mode: "live", url: base.origin + base.pathname.replace(/\/+$/, "") + path, reason: null, local };
+  }
+  return { normalise, weightedProbability, mockRecent, modelVersions, resolveSource };
 });
