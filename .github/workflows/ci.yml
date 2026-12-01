@@ -251,7 +251,8 @@ jobs:
     needs: [workflow-lint, api, pipeline, training, integration, dashboard, observability]
     # The trained artifact has separate publication rights from the source data.
     # Retain human opt-in; do not infer authorization from a branch publication.
-    if: github.ref == 'refs/heads/main' && vars.ENABLE_GHCR == 'true' && vars.MODEL_ARTIFACT_PUBLISH_APPROVED == 'true'
+    # Historical 1.1.0 release is retired. IBM 1.2.0 uses the separate manual release workflow.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
