@@ -55,11 +55,11 @@ def test_size_limits() -> None:
 def test_valid_csv_is_coerced_for_the_api() -> None:
     rows = parse_csv(payload(), settings=SETTINGS, blob_name="valid_batch.csv")
     assert len(rows) == 3
-    assert rows[0]["customerID"] == "7590-VHVEG"
+    assert rows[0]["customerID"] == "DEMO-A001"
     assert rows[0]["SeniorCitizen"] == 0
-    assert rows[0]["MonthlyCharges"] == 29.85
-    assert rows[0]["TotalCharges"] == 29.85
-    assert rows[1]["TotalCharges"] == 1889.5
+    assert rows[0]["MonthlyCharges"] == 55.0
+    assert rows[0]["TotalCharges"] == 660.0
+    assert rows[1]["TotalCharges"] == 4416.0
     assert set(rows[0]) == set(required_columns())
 
 
@@ -72,7 +72,7 @@ def test_blank_lines_are_ignored() -> None:
 
 
 def test_blank_total_charges_becomes_none() -> None:
-    text = payload().decode().replace("56.95,1889.5", "56.95,")
+    text = payload().decode().replace("92.00,4416.00", "92.00,")
     rows = parse_csv(text.encode(), settings=SETTINGS)
     assert rows[1]["TotalCharges"] is None
 
@@ -82,10 +82,10 @@ def test_blank_total_charges_becomes_none() -> None:
     [
         (lambda text: text.replace("customerID,", "id,"), "missing columns"),
         (lambda text: text.replace("customerID,", "customerID,extra,"), "unexpected columns"),
-        (lambda text: text.replace(",29.85,29.85", ",abc,29.85"), "not a valid number"),
-        (lambda text: text.replace(",1,No,No phone", ",999,No,No phone"), "outside"),
+        (lambda text: text.replace(",55.00,660.00", ",abc,660.00"), "not a valid number"),
+        (lambda text: text.replace(",12,Yes,No,DSL", ",999,Yes,No,DSL"), "outside"),
         (lambda text: text.replace(",Female,0,", ",Other,0,"), "unexpected category"),
-        (lambda text: text.replace(",53.85,108.15", ",53.85,NaN"), "non-finite number"),
+        (lambda text: text.replace(",63.00,189.00", ",63.00,NaN"), "non-finite number"),
     ],
 )
 def test_invalid_values_are_rejected(mutation, message: str) -> None:
@@ -95,7 +95,7 @@ def test_invalid_values_are_rejected(mutation, message: str) -> None:
 
 
 def test_blank_required_numeric_is_rejected() -> None:
-    text = payload().decode().replace(",0,No,Yes,1,", ",0,No,Yes,,", 1)
+    text = payload().decode().replace(",0,Yes,No,12,", ",0,Yes,No,,", 1)
     with pytest.raises(CsvContractError, match="missing value"):
         parse_csv(text.encode(), settings=SETTINGS)
 
@@ -109,16 +109,16 @@ def test_row_cap_is_enforced() -> None:
         parse_csv(data.encode(), settings=small)
 
 
-@pytest.mark.parametrize("bad_id", ["7590 VHVEG", "a/b", " lead", "trail ", "é123", "x" * 65])
+@pytest.mark.parametrize("bad_id", ["DEMO A001", "a/b", " lead", "trail ", "é123", "x" * 65])
 def test_invalid_customer_id_rejected_locally_without_echo(bad_id):
-    data = payload().decode().replace("7590-VHVEG", bad_id, 1).encode()
+    data = payload().decode().replace("DEMO-A001", bad_id, 1).encode()
     with pytest.raises(CsvContractError, match="invalid customerID") as exc:
         parse_csv(data, settings=SETTINGS)
     assert bad_id not in str(exc.value)
 
 
 def test_customer_id_ascii_pattern_accepts_dot_underscore_hyphen():
-    data = payload().decode().replace("7590-VHVEG", "id.A_b-1", 1).encode()
+    data = payload().decode().replace("DEMO-A001", "id.A_b-1", 1).encode()
     assert parse_csv(data, settings=SETTINGS)[0]["customerID"] == "id.A_b-1"
 
 

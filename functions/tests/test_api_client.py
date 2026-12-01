@@ -7,13 +7,13 @@ from src.api_client import (
     TransientInferenceError,
 )
 
-ROWS = [{"customerID": "7590-VHVEG", "gender": "Female"}]
+ROWS = [{"customerID": "DEMO-A001", "gender": "Female"}]
 BATCH_RESPONSE = {
     "model_version": "1.1.0",
     "latency_ms": 12.3,
     "predictions": [
         {
-            "customerID": "7590-VHVEG",
+            "customerID": "DEMO-A001",
             "prediction": "No",
             "label": 0,
             "churn_probability": 0.12,
