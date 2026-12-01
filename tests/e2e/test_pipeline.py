@@ -40,7 +40,9 @@ def synthetic_csv(count=3):
 
 def test_real_onnx_inference_through_dispatch_worker_recent():
     contract = load_feature_contract()
-    assert contract["feature_count"] == 19 and contract["model_version"] == "1.1.0"
+    assert contract["feature_count"] == 19
+    expected_version = contract["model_version"]
+    assert expected_version in {"1.1.0", "1.2.0"}
     assert {"numAdminTickets", "numTechTickets"}.isdisjoint(required_columns())
     data = synthetic_csv()
     name = "synthetic-batch.csv"
@@ -51,8 +53,13 @@ def test_real_onnx_inference_through_dispatch_worker_recent():
     assert dispatch(event, settings=settings, blobs=blobs, queue=queue)["status"] == "queued"
     assert len(queue.messages) == 1
     with TestClient(app) as http:
-        assert http.get("/health").status_code == 200
-        assert http.get("/version").json()["model_version"] == "1.1.0"
+        health = http.get("/health")
+        assert health.status_code == 200 and health.json()["model_loaded"] is True
+        assert http.get("/version").json()["model_version"] == expected_version
+        row = dict(zip(required_columns(), next(csv.reader(io.StringIO(data.decode().splitlines()[1])))))
+        single = http.post("/predict", json=row)
+        assert single.status_code == 200
+        assert single.json()["model_version"] == expected_version
         api = InferenceClient("http://testserver", client=http)
         outcome = process(queue.messages[0], settings=settings, blobs=blobs, api=api, results=results)
         assert outcome["status"] == "ok" and outcome["rows"] == 3
@@ -63,7 +70,7 @@ def test_real_onnx_inference_through_dispatch_worker_recent():
     assert len(blobs.containers["output"]) == 1
     data, origin = recent(results=results, settings=settings, request_origin="https://dashboard.example")
     assert data["count"] == 1 and data["results"][0]["rows"] == 3
-    assert data["results"][0]["modelVersion"] == "1.1.0"
+    assert data["results"][0]["modelVersion"] == expected_version
     assert origin == "https://dashboard.example"
 
 

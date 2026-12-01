@@ -1,0 +1,154 @@
+name: DSCC IBM 1.2.0 private release (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type PUBLISH-IBM-1.2.0 after documented source and artifact authorization'
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: dscc-ibm-private-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PUBLISH-IBM-1.2.0' && vars.IBM_MODEL_RELEASE_APPROVED == 'true' && vars.IBM_RELEASE_APPROVAL_REF != '' && vars.GHCR_REGISTRY_MODE == 'private' && vars.ENABLE_GHCR != 'true' && vars.MODEL_ARTIFACT_PUBLISH_APPROVED != 'true'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require green integrated CI for this exact main commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -f infra/verify_deployment.py
+          RUN="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&status=success" --jq '.workflow_runs[0].id // empty')"
+          test -n "$RUN"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" > "$RUNNER_TEMP/release-ci.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          jobs = json.loads((Path(os.environ["RUNNER_TEMP"]) / "release-ci.json").read_text())["jobs"]
+          required = {"workflow-lint", "api", "pipeline", "training", "integration", "dashboard", "observability"}
+          passed = {j["name"] for j in jobs if j["conclusion"] == "success"}
+          assert required <= passed
+          PY
+      - name: Install model and integration dependencies
+        run: python -m pip install -r model/requirements.txt -r api/requirements-dev.txt -r functions/requirements.txt
+      - name: Train on official IBM sample and verify ONNX parity
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 2 \
+            https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv \
+            -o "$RUNNER_TEMP/ibm.csv"
+          echo "16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91  $RUNNER_TEMP/ibm.csv" | sha256sum -c -
+          python model/train_ibm_candidate.py --csv "$RUNNER_TEMP/ibm.csv" --output-dir "$RUNNER_TEMP/ibm-candidate"
+      - name: Verify the actual IBM ONNX model through FastAPI and pipeline
+        env:
+          API_VERSION: '1.2.0'
+          MODEL_VERSION: '1.2.0'
+          APPLICATIONINSIGHTS_CONNECTION_STRING: ''
+        run: |
+          set -euo pipefail
+          export MODEL_PATH="$RUNNER_TEMP/ibm-candidate/model-1.2.0.onnx"
+          cp "$RUNNER_TEMP/ibm-candidate/features.json" model/features.json
+          cp "$RUNNER_TEMP/ibm-candidate/features.json" functions/contract/features.json
+          python -m pytest tests/e2e/test_pipeline.py -v
+          echo 'IBM candidate integration verified; fake cloud stores and queue, no Azure deployment or model publication.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Build and smoke-test candidate container without publishing
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/ibm-candidate/model-1.2.0.onnx" model/model-1.2.0.onnx
+          docker build --build-arg MODEL_VERSION=1.2.0 \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=1.2.0" \
+            --label "io.dscc.source.sha256=16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91" \
+            -f api/Dockerfile -t dscc-ibm-candidate:ci .
+          SIZE="$(docker image inspect dscc-ibm-candidate:ci --format '{{.Size}}')"
+          test "$SIZE" -lt 500000000
+          docker run -d --name dscc-ibm-candidate-ci -p 127.0.0.1:18080:8000 dscc-ibm-candidate:ci
+          trap 'docker rm -f dscc-ibm-candidate-ci >/dev/null 2>&1 || true' EXIT
+          docker cp dscc-ibm-candidate-ci:/app/model/features.json "$RUNNER_TEMP/ibm-container-features.json"
+          cmp "$RUNNER_TEMP/ibm-container-features.json" "$RUNNER_TEMP/ibm-candidate/features.json"
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 http://127.0.0.1:18080/health > "$RUNNER_TEMP/ibm-health.json"; then
+              break
+            fi
+            test "$i" -lt 30
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18080/version > "$RUNNER_TEMP/ibm-version.json"
+          curl -fsS -H 'Content-Type: application/json' \
+            -d '{"customerID":"CI-DEMO","gender":"Female","SeniorCitizen":0,"Partner":"Yes","Dependents":"No","tenure":12,"PhoneService":"Yes","MultipleLines":"No","InternetService":"DSL","OnlineSecurity":"No","OnlineBackup":"Yes","DeviceProtection":"No","TechSupport":"No","StreamingTV":"No","StreamingMovies":"No","Contract":"Month-to-month","PaperlessBilling":"Yes","PaymentMethod":"Electronic check","MonthlyCharges":55.0,"TotalCharges":660.0}' \
+            http://127.0.0.1:18080/predict > "$RUNNER_TEMP/ibm-prediction.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"])
+          health = json.loads((root / "ibm-health.json").read_text())
+          version = json.loads((root / "ibm-version.json").read_text())
+          prediction = json.loads((root / "ibm-prediction.json").read_text())
+          assert health["status"] == "ok" and health["model_loaded"] is True
+          assert version == {"api_version": "1.2.0", "model_version": "1.2.0"}
+          assert prediction["model_version"] == "1.2.0"
+          assert 0 <= prediction["churn_probability"] <= 1
+          PY
+          echo "Candidate container smoke test succeeded; image size $SIZE bytes. Not published." >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish only the validated IBM image to existing private GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          REPOSITORY="$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')/churn-api"
+          IMAGE="ghcr.io/$REPOSITORY"
+          check_private() {
+            CODE="$(curl -q -fsS -o /dev/null -w '%{http_code}' "https://ghcr.io/token?service=ghcr.io&scope=repository:$REPOSITORY:pull" 2>/dev/null || true)"
+            case "$CODE" in 401|403) ;; *) echo "Refusing release: anonymous pull denial not confirmed" >&2; exit 1 ;; esac
+          }
+          check_private
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+          for TAG in "sha-$GITHUB_SHA" "1.2.0"; do
+            if docker manifest inspect "$IMAGE:$TAG" > /dev/null 2> "$RUNNER_TEMP/ibm-tag-error"; then
+              echo "Refusing to overwrite an existing release tag: $TAG" >&2
+              exit 1
+            fi
+            grep -Eiq 'manifest unknown|no such manifest|manifest_unknown|not found' "$RUNNER_TEMP/ibm-tag-error" || {
+              echo "Cannot confirm tag is absent; refusing publication" >&2
+              exit 1
+            }
+          done
+          docker tag dscc-ibm-candidate:ci "$IMAGE:sha-$GITHUB_SHA"
+          docker tag dscc-ibm-candidate:ci "$IMAGE:1.2.0"
+          docker push "$IMAGE:sha-$GITHUB_SHA"
+          docker push "$IMAGE:1.2.0"
+          DIGEST="$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:sha-$GITHUB_SHA")"
+          [[ "$DIGEST" =~ ^ghcr\.io/[^@]+@sha256:[a-f0-9]{64}$ ]]
+          check_private
+          SIZE="$(docker image inspect dscc-ibm-candidate:ci --format '{{.Size}}')"
+          MODEL_SHA="$(sha256sum "$RUNNER_TEMP/ibm-candidate/model-1.2.0.onnx" | cut -d' ' -f1)"
+          printf 'Image: %s\nSize: %s bytes\nCommit: %s\nModel: 1.2.0\nONNX SHA-256: %s\nSource: IBM Telco Customer Churn sample\nSource SHA-256: 16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91\n' "$DIGEST" "$SIZE" "$GITHUB_SHA" "$MODEL_SHA" > "$RUNNER_TEMP/ibm-release-evidence.txt"
+          cat "$RUNNER_TEMP/ibm-release-evidence.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ibm-release-evidence
+          path: ${{ runner.temp }}/ibm-release-evidence.txt
+      - name: Remove temporary source and model files
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/ibm.csv" "$RUNNER_TEMP/ibm-candidate"
+          rm -f model/model-1.2.0.onnx
+          docker image rm dscc-ibm-candidate:ci >/dev/null 2>&1 || true
