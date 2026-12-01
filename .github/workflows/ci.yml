@@ -8,6 +8,9 @@ on:
       - 'tests/e2e/**'
       - 'web/**'
       - 'tests/dashboard/**'
+      - 'scripts/dashboard-local.cjs'
+      - 'scripts/configure-dashboard.sh'
+      - '.github/workflows/ci-dashboard.yml'
       - 'tests/observability/**'
       - 'infra/observability.sh'
       - 'infra/trigger-alert.sh'
@@ -198,18 +201,38 @@ jobs:
           path: integration-tests.xml
   dashboard:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Require dashboard tests on main
         if: github.ref == 'refs/heads/main'
-        run: test -f tests/dashboard/test_data.cjs && test -f web/data.js
+        run: |
+          test -f tests/dashboard/test_data.cjs
+          test -f tests/dashboard/test_source.cjs
+          test -f tests/dashboard/test_local_api.cjs
+          test -f tests/dashboard/test_browser.cjs
+          test -f scripts/dashboard-local.cjs
+          test -f scripts/configure-dashboard.sh
+          test -f web/data.js
       - uses: actions/setup-node@v4
         if: hashFiles('tests/dashboard/test_data.cjs') != ''
         with:
           node-version: '22'
       - name: Dashboard tests
         if: hashFiles('tests/dashboard/test_data.cjs') != ''
-        run: node --check web/app.js && node --test tests/dashboard/test_data.cjs
+        run: |
+          node --check web/app.js
+          node --check scripts/dashboard-local.cjs
+          bash -n scripts/configure-dashboard.sh
+          node --test tests/dashboard/test_data.cjs tests/dashboard/test_source.cjs tests/dashboard/test_local_api.cjs
+      - name: Install pinned browser test dependencies
+        if: hashFiles('tests/dashboard/test_browser.cjs') != ''
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Dashboard browser tests
+        if: hashFiles('tests/dashboard/test_browser.cjs') != ''
+        run: node --test tests/dashboard/test_browser.cjs
   observability:
     runs-on: ubuntu-latest
     steps:
