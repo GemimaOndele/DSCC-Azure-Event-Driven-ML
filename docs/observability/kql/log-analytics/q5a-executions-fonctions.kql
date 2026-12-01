@@ -1,0 +1,16 @@
+// Q5a (Log Analytics) — Exécutions et échecs des fonctions, par heure
+// Mode actuel de main : journalisation « classique » du host Functions
+// (functions/host.json sans telemetryMode). Chaque exécution produit une ligne
+// AppRequests dont Name = nom de la fonction : dispatcher, worker, recent.
+// Un worker en échec (Success == false) correspond à une erreur transitoire
+// relancée par le host (RetryableWorkerError), jusqu'à 5 livraisons.
+// À VÉRIFIER après déploiement : AppRequests | where Name in (...) | take 5
+AppRequests
+| where TimeGenerated > ago(24h)
+| where Name in ("dispatcher", "worker", "recent")
+| summarize executions = count(),
+            echecs     = countif(Success == false),
+            duree_p95_ms = percentile(DurationMs, 95)
+            by heure = bin(TimeGenerated, 1h), fonction = Name
+| extend taux_echec_pct = round(100.0 * echecs / executions, 1)
+| order by heure asc, fonction asc

@@ -1,6 +1,9 @@
-// Requête de l'alerte (règle de recherche dans les journaux, toutes les 15 min,
-// fenêtre de 15 min). Elle ne renvoie une ligne que si le seuil est dépassé :
-// la règle se déclenche quand le nombre de lignes est > 0.
+// Version Application Insights (table requests) de la condition d'alerte E09, pour
+// vérifier à la main dans « Application Insights -> Journaux ».
+// La règle réelle est créée sur dscc-logs avec la version Log Analytics :
+// log-analytics/alerte-metier-api.kql (même seuils, table AppRequests),
+// évaluée toutes les 15 min sur une fenêtre de 30 min.
+// Ne renvoie une ligne que si le seuil est dépassé.
 requests
 | where name in ("POST /predict", "POST /predict/batch")
 | summarize total = count(), echecs = countif(toint(resultCode) >= 400),

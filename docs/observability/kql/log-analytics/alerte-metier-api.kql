@@ -1,0 +1,12 @@
+// Règle d'alerte métier E09 (dscc-api-errors-latency), portée : espace dscc-logs.
+// Lue telle quelle par infra/observability.sh : toute modification ici change la règle.
+// Évaluée toutes les 15 min sur une fenêtre de 30 min (la fenêtre est fixée par la
+// règle, pas par la requête). Ne renvoie une ligne que si le seuil est dépassé :
+// la règle se déclenche quand le nombre de lignes est > 0.
+// Condition : au moins 10 appels de prédiction ET (taux d'erreur > 20 % OU p95 > 1 s).
+AppRequests
+| where Name in ("POST /predict", "POST /predict/batch")
+| summarize total = count(), echecs = countif(toint(ResultCode) >= 400),
+            p95_ms = percentile(DurationMs, 95)
+| extend taux_erreur = todouble(echecs) / total
+| where total >= 10 and (taux_erreur > 0.2 or p95_ms > 1000)

@@ -1,0 +1,13 @@
+// Q1 (Log Analytics, dscc-logs) — Inférences par heure, 24 dernières heures
+// Source : métriques OpenTelemetry de l'API (api/main.py) -> table AppMetrics.
+//   inferred_rows      = clients prédits (un lot de n lignes ajoute n)
+//   inference_requests = appels HTTP de prédiction réussis (un lot = 1)
+// Équivalent App Insights : ../q1-inferences-par-heure.kql (customMetrics.value = AppMetrics.Sum).
+AppMetrics
+| where TimeGenerated > ago(24h)
+| where Name in ("inferred_rows", "inference_requests")
+| summarize
+    clients_predits = sumif(Sum, Name == "inferred_rows"),
+    appels_api      = sumif(Sum, Name == "inference_requests")
+    by heure = bin(TimeGenerated, 1h)
+| order by heure asc

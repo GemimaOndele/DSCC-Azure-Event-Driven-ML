@@ -1,0 +1,23 @@
+// Q5c (Log Analytics) — Débit du pipeline par heure : fichiers mis en file,
+// fichiers traités, rejets et livraisons en double ignorées.
+// Messages émis par functions/src/service.py (LOGGER "dscc.pipeline") :
+//   "CSV queued"                    dispatcher, fichier accepté et mis en file
+//   "Inference stored"              worker, résultat écrit (Blob + Cosmos/Table)
+//   "CSV rejected"                  dispatcher, CSV non conforme -> rejected/
+//   "Permanent inference rejection" worker, rejet définitif (4xx de l'API ou CSV)
+//   "Duplicate delivery ignored"    worker, idempotence (même ETag)
+// En mode classique, seul le texte du message est garanti ; les champs passés
+// dans extra= (blobName, rows, durationMs) ne le sont qu'après activation
+// d'OpenTelemetry sur la Function App (voir README §2).
+AppTraces
+| where TimeGenerated > ago(24h)
+| where Message in ("CSV queued", "Inference stored", "CSV rejected",
+                    "Permanent inference rejection", "Duplicate delivery ignored")
+| summarize
+    fichiers_en_file   = countif(Message == "CSV queued"),
+    fichiers_traites   = countif(Message == "Inference stored"),
+    rejets_csv         = countif(Message == "CSV rejected"),
+    rejets_definitifs  = countif(Message == "Permanent inference rejection"),
+    doublons_ignores   = countif(Message == "Duplicate delivery ignored")
+    by heure = bin(TimeGenerated, 1h)
+| order by heure asc

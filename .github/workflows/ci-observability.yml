@@ -4,6 +4,9 @@ on:
     paths:
       - 'infra/observability.sh'
       - 'infra/trigger-alert.sh'
+      - 'infra/run-kql.sh'
+      - 'infra/cost-snapshot.sh'
+      - 'docs/observability/kql/**'
       - 'tests/observability/**'
       - '.github/workflows/ci-observability.yml'
   workflow_dispatch:
@@ -17,14 +20,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: bash -n infra/observability.sh && bash -n infra/trigger-alert.sh
+      - run: for f in infra/observability.sh infra/trigger-alert.sh infra/run-kql.sh infra/cost-snapshot.sh; do bash -n "$f"; done
       - run: bash tests/observability/test_guards.sh
       - name: Verify the R4 delta contains no changes to R1
+        if: github.event_name == 'pull_request'
         env:
-          R4_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          R4_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
-          R1_HEAD=846a697d70fb388cfb9f983bf3b2c14e0a019c2f
-          git merge-base --is-ancestor "$R1_HEAD" "$R4_HEAD"
-          git diff --exit-code "$R1_HEAD" "$R4_HEAD" -- api model README.md .github/workflows/ci-ml.yml .github/workflows/publish-api.yml
-          echo "R4 preserves the exact R1 API, ONNX and workflow; no duplicated modifications."
+          # R1 (#17) is merged in main since 27/11: compare against the PR base
+          # instead of the historical R1 commit 846a697, which main has moved past.
+          MERGE_BASE="$(git merge-base "$BASE" "$R4_HEAD")"
+          git diff --exit-code "$MERGE_BASE" "$R4_HEAD" -- api model README.md .github/workflows/ci-ml.yml .github/workflows/publish-api.yml
+          echo "This R4 change leaves the R1 API, ONNX model and workflows untouched."
