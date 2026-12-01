@@ -1,6 +1,6 @@
 # Dossier de clôture DSCC — 30 novembre 2026
 
-**ECE Paris · MSc 2 IA · Soutenance du 2 décembre.** Document de consolidation pour le Word OneDrive et la présentation. État de travail, non certification de recette.
+**ECE Paris · MSc 2 IA · Vidéo collective de 10 minutes maximum, à remettre vendredi 4 décembre au soir ; objectif interne : 2 décembre.** Document de consolidation pour le Word OneDrive et la vidéo. État de travail, non certification de recette.
 
 ## 1. Synthèse à intégrer au rapport
 
@@ -19,38 +19,18 @@ Le modèle cible est la régression logistique ONNX 1.1.0, avec 19 entrées. Les
 | Observabilité | #30 fusionnée ; KQL et scénarios documentés, pas encore exécutés en cloud | [PR 30](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/pull/30) |
 | Functions | #31 543a8ce approuvée par Omar et fusionnée dans main ; CI main vérifiée | [PR 31](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/pull/31) |
 | Entraînement | #18 ouverte ; correctif CRLF appliqué, hash indépendant de l’OS et test offline dédié ; revue indépendante sur d5577f7 et droits en attente | [CI ML 46452315617](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46452315617) |
-| Socle Azure | Déploiement dscc-base Succeeded, 30/11 13:58:57 UTC, Free Tier true, 400 RU/s, 5 conteneurs privés, 2 queues ; captures Cloud Shell transmises par la propriétaire | [Issue 7](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/issues/7) |
-| Région et nom Functions | France Central ; nom dscc-g2cc-functions-20261126 disponible au contrôle, pas réservé | [Issue 7](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/issues/7#issuecomment-7281788649) |
-| Sécurité Storage | Refus Entra sur input/output/rejected rapporté par la coordinatrice ; correction personnelle à vérifier | [Issue 12](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/issues/12#issuecomment-7282777346) |
+| Socle Azure | Déploiement du socle rapporté ; les captures et l'inventaire détaillé sont conservés hors des espaces publics | Preuves détaillées à conserver en privé |
+| Région et nom Functions | Vérification de disponibilité rapportée ; nom de ressource omis de ce document public | Preuve détaillée à conserver en privé |
+| Sécurité Storage | Contrôles d'accès rapportés ; détails par conteneur et identité conservés en privé | Preuve détaillée à conserver en privé |
 | Budget | 4 EUR/mois, alertes 20/50/80 % ; estimation historique 2,42 USD, coût réel après provisioning non attesté | infra/cost-readiness-2026-11-27.md |
 
 La propriétaire a communiqué le 30/11 la configuration Actions : AZURE_DEPLOY_ENABLED=false au niveau dépôt et production ; DATASET_USE_APPROVED, MODEL_ARTIFACT_PUBLISH_APPROVED et ENABLE_GHCR absentes des listes fournies. Les conditions explicites == 'true' ne sont donc pas satisfaites pour ces variables dans la configuration communiquée. Le dernier run main a effectivement ignoré publish. Aucun identifiant d'abonnement, tenant, client, secret ou valeur de connexion n'est reproduit ici.
 
 ## 3. Contrôles propriétaires autonomes (lecture seule)
 
-Depuis Cloud Shell dans l'abonnement retenu, utiliser :
+Les commandes de vérification propriétaire et les identifiants de ressources sont conservés dans l'espace privé de l'équipe. Ne pas publier de sortie contenant des identifiants, détails d'autorisation ou informations de compte dans le dépôt ou les Issues publics. Seul un résumé expurgé et approuvé peut être partagé.
 
-```bash
-(
-set -euo pipefail
-RG=rg-projet-g2cc
-ST=stg2cc54655
-az deployment group show -g "$RG" -n dscc-base --query properties.provisioningState -o tsv
-az resource list -g "$RG" --query '[].{Name:name,Type:type,Location:location}' -o table
-az storage account show -g "$RG" -n "$ST" --query '{sku:sku.name,https:enableHttpsTrafficOnly,tls:minimumTlsVersion,sharedKey:allowSharedKeyAccess,publicBlob:allowBlobPublicAccess}' -o table
-az cosmosdb list -g "$RG" --query '[].{name:name,free:enableFreeTier,localAuthDisabled:disableLocalAuth,limit:capacity.totalThroughputLimit}' -o table
-az monitor log-analytics workspace show -g "$RG" -n dscc-logs --query '{retention:retentionInDays,dailyQuota:workspaceCapping.dailyQuotaGb}' -o table
-for C in input output rejected; do
-  if az storage blob list --account-name "$ST" --container-name "$C" --auth-mode login --num-results 1 --query 'length(@)' -o tsv; then
-    echo "$C : lecture OK"
-  else
-    echo "$C : accès à régulariser"
-  fi
-done
-)
-```
-
-Si les rôles sont absents, la propriétaire habilitée attribue Storage Blob Data Contributor au seul input et Storage Blob Data Reader à output/rejected, puis re-teste. Ne pas réactiver Shared Key. Le rôle sur input n'implique pas un test d'écriture déjà réussi. Les identités runtime ne sont pas les comptes humains. Les quotas de calcul effectifs restent à confirmer.
+Les contrôles administratifs et Blob sont validés selon les preuves consignées ; cela n'atteste pas les droits applicatifs/runtime, un traitement E01, ni E09. Ne pas modifier les rôles ni réactiver Shared Key à partir de ce document.
 
 ## 4. Séquence de release
 
@@ -61,7 +41,7 @@ Si les rôles sont absents, la propriétaire habilitée attribue Storage Blob Da
 5. Exécuter plan-apps avec les paramètres validés et le digest réel, puis inspecter le what-if. Apply-apps et déploiement manuel seulement sur accord de coût et d'exposition temporaire synthétique. Le bootstrap ne doit pas recevoir un digest fictif.
 6. Vérifier /health, /version, les trois fonctions, l'origine exacte du dashboard et la connexion Event Grid. Ne publier aucun fichier de données client, aucun secret.
 7. Recette E01–E11 : suivre docs/recette-azure.md. E10 commence avant trafic ; commencer par un lot synthétique de deux lignes. Vérifier la persistance avant les scénarios de panne.
-8. Finaliser Word, slides et preuves réelles, puis répéter. Le nettoyage après soutenance nécessite une décision distincte.
+8. Finaliser Word, slides et preuves réelles, puis préparer la vidéo collective. Le nettoyage après remise du livrable nécessite une décision distincte.
 
 ## 5. Tableau de collecte des preuves
 
@@ -82,11 +62,11 @@ Si les rôles sont absents, la propriétaire habilitée attribue Storage Blob Da
 | E09 | KQL, alerte et notification | Non exécuté |
 | E10 | coûts et sécurité, avant/après | Précontrôles historiques uniquement |
 
-## 6. Démonstration de secours (si release non autorisée)
+## 6. Dashboard simulé et démonstration (sans release)
 
-Sur le dépôt local, le dashboard peut être présenté indépendamment du modèle, avec données fictives et badge simulé : `python -m http.server 8090 --bind 127.0.0.1 --directory web`, puis ouvrir http://127.0.0.1:8090/?mock=1. Les tests Node peuvent être exécutés sans télécharger le classeur : `node --test tests/dashboard/test_data.cjs`. Présenter le schéma, les gardes CI et les preuves déjà autorisées, sans redistribuer le modèle ou relancer des opérations dépendantes du classeur non autorisées. Cette démonstration n'est pas la recette Azure.
+Le dashboard est déjà hébergé en mode simulé. Cette preuve concerne la démonstration simulée, pas l'intégration ni l'acceptation de l'application. Les vérifications de surveillance administrative et Blob sont validées séparément ; E01–E11, y compris E09, restent non exécutées. Les tests Node peuvent être exécutés sans télécharger le classeur : `node --test tests/dashboard/test_data.cjs`. Ne pas redistribuer le modèle ni relancer des opérations dépendantes du classeur sans autorisation.
 
-## 7. Trame de soutenance (10 min, français)
+## 7. Trame de la vidéo collective (10 min maximum, français)
 
 | Temps | Contenu / preuve |
 |---|---|
@@ -99,4 +79,8 @@ Sur le dépôt local, le dashboard peut être présenté indépendamment du mod�
 | 7:40–9:15 | Démonstration cloud si autorisée et vérifiée ; sinon mode simulé explicitement |
 | 9:15–10:00 | Bilan et limites |
 
-Ne pas présenter une CI candidate comme main verte, un socle comme application déployée, ou une alerte Smart Detection comme E09. Les captures, durées individuelles et résultats cloud manquants doivent être renseignés après observation, jamais inventés.
+Ne pas présenter une CI candidate comme main verte, un socle comme application déployée, ou une alerte Smart Detection comme E09. Les captures, durées individuelles et résultats cloud manquants doivent être renseignés après observation, jamais inventés. Le dépôt et les Issues #5/#8 sont publics ; conserver les preuves d'autorisation, secrets et détails confidentiels dans un espace privé à accès restreint et n'y publier qu'un état expurgé.
+
+## 8. Addendum du 1er décembre — clôture R1
+
+Ce document reste le relevé daté du 30/11. Depuis, la PR #18 a été fusionnée dans `main` (`9f5882b`) et le [run 46462480201](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46462480201) est vert avec sept jobs réussis ; `publish` reste ignoré. Les lignes 21 et 70 ci-dessus (« #18 ouverte », « En attente #18 ») décrivent l'état au 30/11 et ne sont plus à citer comme état courant. Aucune autorisation de données/artefact ni aucun digest de release n'existe pour autant ; voir `docs/elias-release-readiness-2026-12-01.md`.
