@@ -71,9 +71,10 @@ jobs:
           set -euo pipefail
           az containerapp update -g "$AZURE_RG" -n "$CONTAINER_APP" --image "$IMAGE_DIGEST" --set-env-vars "API_VERSION=$RELEASE_VERSION" "MODEL_VERSION=$EXPECTED_MODEL_VERSION" --only-show-errors --output none
           FQDN="$(az containerapp show -g "$AZURE_RG" -n "$CONTAINER_APP" --query properties.configuration.ingress.fqdn -o tsv)"
-          curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 5 --max-time 15 "https://$FQDN/health" >/dev/null
           for i in $(seq 1 12); do
-            if curl --fail --silent --show-error --max-time 15 "https://$FQDN/version" > "$RUNNER_TEMP/version.json" && python -c 'import json,os,sys; v=json.load(open(sys.argv[1])); sys.exit(v.get("api_version") != os.environ["RELEASE_VERSION"] or v.get("model_version") != os.environ["EXPECTED_MODEL_VERSION"])' "$RUNNER_TEMP/version.json"; then
+            if curl --fail --silent --show-error --max-time 15 "https://$FQDN/health" > "$RUNNER_TEMP/health.json" &&
+               curl --fail --silent --show-error --max-time 15 "https://$FQDN/version" > "$RUNNER_TEMP/version.json" &&
+               python infra/verify_deployment.py api "$RUNNER_TEMP/health.json" "$RUNNER_TEMP/version.json" "$RELEASE_VERSION" "$EXPECTED_MODEL_VERSION"; then
               break
             fi
             test "$i" -lt 12 || exit 1
@@ -83,7 +84,20 @@ jobs:
         run: |
           set -euo pipefail
           az functionapp deployment source config-zip --resource-group "$AZURE_RG" --name "$FUNCTION_APP" --src "$RUNNER_TEMP/functions.zip" --build-remote true --only-show-errors --output none
-          az functionapp function list -g "$AZURE_RG" -n "$FUNCTION_APP" --query '[].name' -o tsv
+          HOST="$(az functionapp show -g "$AZURE_RG" -n "$FUNCTION_APP" --query defaultHostName -o tsv)"
+          test -n "$HOST"
+          for i in $(seq 1 12); do
+            if az functionapp function list -g "$AZURE_RG" -n "$FUNCTION_APP" --query '[].name' -o json > "$RUNNER_TEMP/functions.json" &&
+               python infra/verify_deployment.py functions "$RUNNER_TEMP/functions.json" &&
+               curl --fail --silent --show-error --max-time 15 "https://$HOST/api/recent" > "$RUNNER_TEMP/recent.json" &&
+               python infra/verify_deployment.py recent "$RUNNER_TEMP/recent.json"; then
+              break
+            fi
+            test "$i" -lt 12 || exit 1
+            sleep 5
+          done
+          echo 'API model loaded; dispatcher, worker and recent discovered; /api/recent contract verified. End-to-end acceptance remains required.' >> "$GITHUB_STEP_SUMMARY"
+          rm -f "$RUNNER_TEMP/recent.json"
       - uses: actions/upload-artifact@v4
         if: success()
         with:
