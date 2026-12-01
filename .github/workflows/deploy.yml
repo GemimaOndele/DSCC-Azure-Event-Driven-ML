@@ -65,9 +65,11 @@ jobs:
           assert candidate["source_dataset"] == "Official IBM Telco Customer Churn sample (candidate)"
           PY
           cp "$RUNNER_TEMP/ibm-features.json" functions/contract/features.json
-          echo "IMAGE_DIGEST=$DIGEST" >> "$GITHUB_ENV"
-          echo "EXPECTED_MODEL_VERSION=1.2.0" >> "$GITHUB_ENV"
-          echo "RELEASE_VERSION=1.2.0+${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
+          {
+            echo "IMAGE_DIGEST=$DIGEST"
+            echo "EXPECTED_MODEL_VERSION=1.2.0"
+            echo "RELEASE_VERSION=1.2.0+${GITHUB_SHA:0:12}"
+          } >> "$GITHUB_ENV"
           (cd functions && zip -qr "$RUNNER_TEMP/functions.zip" . -x 'tests/*' 'fixtures/*' '*__pycache__*' 'local.settings.json*' '.gitignore')
       - uses: azure/login@v2
         with:
