@@ -9,6 +9,9 @@
 // { count, limit, results }, limite 20, en-tête Access-Control-Allow-Origin posé
 // uniquement pour l'origine exacte du site (équivalent de DASHBOARD_ORIGIN).
 //
+// Le badge affiche alors « API locale (test, pas Azure) » : les captures de ce banc
+// ne sont PAS des preuves Azure (E06 se valide sur la vraie Function App).
+//
 // Usage :
 //   node scripts/dashboard-local.cjs
 //   puis ouvrir http://127.0.0.1:8090/?api=http://127.0.0.1:7071
@@ -132,5 +135,6 @@ if (require.main === module) {
   createMockApi({ allowedOrigin: webOrigin, autoAddMs: autoAdd * 1000 }).server.listen(apiPort, "127.0.0.1");
   console.log(`Site statique : ${webOrigin}/?api=${apiBase}`);
   console.log(`Faux /api/recent : ${apiBase}/api/recent (CORS autorisé pour ${webOrigin})`);
+  console.log("API FACTICE : données inventées, badge « API locale (test, pas Azure) », pas une preuve Azure.");
   console.log(autoAdd > 0 ? `Un nouveau fichier fictif toutes les ${autoAdd} s.` : "Ajout automatique désactivé.");
 }

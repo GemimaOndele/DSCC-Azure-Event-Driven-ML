@@ -79,7 +79,8 @@
       return { mode: "mock", url: null, reason: config.apiBaseUrl ? "invalid" : "not-configured" };
     }
     const path = "/" + String(config.recentPath || "/api/recent").replace(/^\/+/, "");
-    return { mode: "live", url: base.origin + base.pathname.replace(/\/+$/, "") + path, reason: null };
+    const local = base.hostname === "localhost" || base.hostname === "127.0.0.1";
+    return { mode: "live", url: base.origin + base.pathname.replace(/\/+$/, "") + path, reason: null, local };
   }
   return { normalise, weightedProbability, mockRecent, modelVersions, resolveSource };
 });

@@ -52,6 +52,7 @@ pas `/api/recent` et ne pose pas l'en-tête CORS du site statique.
 |---|---|---|
 | `apiBaseUrl` vide (état actuel du dépôt) ou `?mock=1` | « Données simulées » | `sample-recent.json` + un fichier fictif par cycle |
 | `apiBaseUrl` renseignée, API qui répond | « Données Azure » | données réelles, actualisées toutes les 30 s |
+| API sur `localhost`/`127.0.0.1` (banc local, `func start`) | « API locale (test, pas Azure) » | idem, mais **ce n'est pas une source cloud** : jamais une preuve Azure |
 | `apiBaseUrl` renseignée mais API jamais joignable (Function App pas encore déployée, CORS manquant…) | « Données simulées — API injoignable » | repli simulé + bandeau d'erreur, nouvel essai à chaque cycle ; bascule seule sur « Données Azure » dès que l'API répond |
 | API déjà vue puis panne ou payload hors contrat | « Données Azure » | dernières données réelles conservées + bandeau ; **jamais** de mélange réel/simulé |
 
@@ -85,11 +86,12 @@ clairement : ces captures ne doivent **pas** servir de preuve Azure dans le rapp
 
 **Connexion « réelle » locale, sans Azure** (Node 22, aucune dépendance) : un faux
 `/api/recent` au même contrat et avec la même règle CORS que la fonction `recent`,
-servi sur une autre origine que le site :
+servi sur une autre origine que le site. **Les données sont inventées** : les captures de ce
+banc montrent le câblage (CORS, rafraîchissement, repli), pas le pipeline Azure.
 
 ```bash
 node scripts/dashboard-local.cjs
-# ouvrir http://127.0.0.1:8090/?api=http://127.0.0.1:7071  → badge « Données Azure »
+# ouvrir http://127.0.0.1:8090/?api=http://127.0.0.1:7071  → badge « API locale (test, pas Azure) »
 curl -X POST http://127.0.0.1:7071/_mock/add                   # nouvelle ligne au prochain cycle
 curl -X POST "http://127.0.0.1:7071/_mock/mode?value=down"     # panne : bandeau, données gardées
 curl -X POST "http://127.0.0.1:7071/_mock/mode?value=invalid"  # payload hors contrat
@@ -147,8 +149,8 @@ node --test tests/dashboard/test_browser.cjs
 - `test_source.cjs` : choix de la source (URL configurée, `?api=`, `?mock=1`, URL refusées) ;
 - `test_local_api.cjs` : le faux `/api/recent` respecte le contrat et la règle CORS de `recent` ;
 - `test_browser.cjs` : page réelle dans Chromium contre le faux `/api/recent` sur une autre
-  origine : badge « Données Azure », nouvelle ligne en moins d'un cycle sans recharger,
+  origine : badge « API locale (test, pas Azure) », nouvelle ligne en moins d'un cycle sans recharger,
   repli simulé si l'API est injoignable puis bascule automatique, données réelles gardées
-  en cas de panne, requête bloquée si le CORS n'autorise pas l'origine, `?mock=1` sans appel.
+  en cas de panne, aucun simulé avec `fallbackToMock: false`, requête bloquée si le CORS n'autorise pas l'origine, `?mock=1` sans appel.
 
 Une recette Azure reste nécessaire une fois la Function App déployée (voir « Preuves à capturer »).

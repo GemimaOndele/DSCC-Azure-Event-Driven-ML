@@ -34,3 +34,7 @@ test("URL invalide dans config.js : mode simulé signalé", () => {
   assert.equal(resolveSource(cfg("ftp://x"), "").mode, "mock");
   assert.equal(resolveSource(cfg(FUNC + "?code=secret"), "").mode, "mock");
 });
+test("API locale signalée comme telle (badge distinct de « Données Azure »)", () => {
+  assert.equal(resolveSource(cfg(""), "?api=http://127.0.0.1:7071").local, true);
+  assert.equal(resolveSource(cfg(FUNC), "").local, false);
+});

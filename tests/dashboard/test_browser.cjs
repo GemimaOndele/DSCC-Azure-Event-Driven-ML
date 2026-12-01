@@ -40,12 +40,12 @@ async function setup({ corsOrigin, apiMode = "ok", fallbackToMock = true } = {})
 const badge = (page) => page.locator("#source-badge").textContent();
 const rowCount = (page) => page.locator("#results-body tr").count();
 
-test("API joignable : données Azure, puis nouvelle ligne sans recharger", { skip, timeout: 30000 }, async () => {
+test("API joignable : données de l'API, puis nouvelle ligne sans recharger", { skip, timeout: 30000 }, async () => {
   const t = await setup();
   try {
     await t.page.goto(t.webOrigin + "/");
-    await t.page.waitForSelector("#source-badge[data-source=live]");
-    assert.equal(await badge(t.page), "Données Azure");
+    await t.page.waitForSelector("#source-badge[data-source=local]");
+    assert.equal(await badge(t.page), "API locale (test, pas Azure)");
     assert.equal(await rowCount(t.page), 3);
     assert.equal(await t.page.locator("#kpi-files").textContent(), "3");
     assert.ok(await t.page.locator("#error-banner").isHidden());
@@ -56,7 +56,7 @@ test("API joignable : données Azure, puis nouvelle ligne sans recharger", { ski
   } finally { await t.teardown(); }
 });
 
-test("API injoignable au démarrage : simulé en repli, puis bascule sur Azure", { skip, timeout: 30000 }, async () => {
+test("API injoignable au démarrage : simulé en repli, puis bascule sur l'API", { skip, timeout: 30000 }, async () => {
   const t = await setup({ apiMode: "down" });
   try {
     await t.page.goto(t.webOrigin + "/");
@@ -65,7 +65,7 @@ test("API injoignable au démarrage : simulé en repli, puis bascule sur Azure",
     assert.match(await t.page.locator("#error-banner").textContent(), /HTTP 503/);
     assert.ok(await rowCount(t.page) >= 8); // sample-recent.json
     t.api.state.mode = "ok";
-    await t.page.waitForSelector("#source-badge[data-source=live]", { timeout: (REFRESH_S + 3) * 1000 });
+    await t.page.waitForSelector("#source-badge[data-source=local]", { timeout: (REFRESH_S + 3) * 1000 });
     assert.equal(await rowCount(t.page), 3);
     assert.ok(await t.page.locator("#error-banner").isHidden());
   } finally { await t.teardown(); }
@@ -75,11 +75,11 @@ test("après une réponse réelle, une panne garde les données réelles (pas de
   const t = await setup();
   try {
     await t.page.goto(t.webOrigin + "/");
-    await t.page.waitForSelector("#source-badge[data-source=live]");
+    await t.page.waitForSelector("#source-badge[data-source=local]");
     t.api.state.mode = "invalid";
     await t.page.waitForSelector("#error-banner:not([hidden])", { timeout: (REFRESH_S + 3) * 1000 });
     assert.match(await t.page.locator("#error-banner").textContent(), /invalide/);
-    assert.equal(await badge(t.page), "Données Azure");
+    assert.equal(await badge(t.page), "API locale (test, pas Azure)");
     assert.equal(await rowCount(t.page), 3);
   } finally { await t.teardown(); }
 });
@@ -101,5 +101,19 @@ test("?mock=1 n'appelle pas l'API", { skip, timeout: 30000 }, async () => {
     await t.page.waitForSelector("#results-body tr");
     assert.equal(await badge(t.page), "Données simulées");
     assert.equal(t.api.state.calls, 0);
+  } finally { await t.teardown(); }
+});
+
+test("fallbackToMock=false : aucune donnée simulée si l'API est injoignable", { skip, timeout: 30000 }, async () => {
+  const t = await setup({ apiMode: "down", fallbackToMock: false });
+  try {
+    await t.page.goto(t.webOrigin + "/");
+    await t.page.waitForSelector("#error-banner:not([hidden])");
+    assert.match(await t.page.locator("#error-banner").textContent(), /HTTP 503/);
+    assert.equal(await t.page.locator("#source-badge").getAttribute("data-source"), "pending");
+    assert.equal(await rowCount(t.page), 0);
+    t.api.state.mode = "ok";
+    await t.page.waitForSelector("#source-badge[data-source=local]", { timeout: (REFRESH_S + 3) * 1000 });
+    assert.equal(await rowCount(t.page), 3);
   } finally { await t.teardown(); }
 });

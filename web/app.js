@@ -69,7 +69,7 @@
     try {
       const items = normalise(await fetchJson(source.url));
       liveSeen = true;
-      setBadge("live");
+      setBadge(source.local ? "local" : "live");
       return { items, warning: "" };
     } catch (error) {
       // Une fois l'API joignable, on ne mélange jamais réel et simulé : on garde
@@ -87,6 +87,8 @@
   const BADGES = {
     pending: ["Connexion à l'API…", "badge-pending"],
     live: ["Données Azure", "badge-live"],
+    // API locale (banc scripts/dashboard-local.cjs ou func start) : ce n'est pas le cloud.
+    local: ["API locale (test, pas Azure)", "badge-pending"],
     mock: ["Données simulées", "badge-mock"],
     fallback: ["Données simulées — API injoignable", "badge-mock"],
   };
