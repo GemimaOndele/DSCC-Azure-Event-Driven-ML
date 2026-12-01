@@ -2,10 +2,12 @@
 
 ECE Paris · MSc 2 Artificial Intelligence · Distributed Systems and Cloud Computing in AI  
 Team: Gémima ONDELE POUROU, Yaye Aminata DIAGNE, Elias CREMNITER, Omar KRARTI  
-Defense: 2 December 2026.
+Delivery: collective video, maximum 10 minutes, due Friday evening, 4 December 2026; internal target: 2 December 2026.
 
 > Shared integration README. All feature branches are merged into `main`; no application deployment is claimed.
 > Dataset and artifact authorization remain pending; see docs/elias-release-readiness-2026-12-01.md.
+
+The dashboard is already hosted in simulated mode. Administrative and Blob monitoring checks have been validated; these are separate from application acceptance. The application acceptance tests, including E09, have not been executed.
 
 ## Purpose
 
