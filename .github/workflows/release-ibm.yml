@@ -81,6 +81,8 @@ jobs:
           test "$SIZE" -lt 500000000
           docker run -d --name dscc-ibm-candidate-ci -p 127.0.0.1:18080:8000 dscc-ibm-candidate:ci
           trap 'docker rm -f dscc-ibm-candidate-ci >/dev/null 2>&1 || true' EXIT
+          docker cp dscc-ibm-candidate-ci:/app/model/features.json "$RUNNER_TEMP/ibm-container-features.json"
+          cmp "$RUNNER_TEMP/ibm-container-features.json" "$RUNNER_TEMP/ibm-candidate/features.json"
           for i in $(seq 1 30); do
             if curl -fsS --max-time 5 http://127.0.0.1:18080/health > "$RUNNER_TEMP/ibm-health.json"; then
               break
