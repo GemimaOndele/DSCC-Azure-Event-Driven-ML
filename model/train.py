@@ -36,11 +36,18 @@ IDENTIFIER = "customerID"
 TARGET = "Churn"
 
 
-def main() -> None:
-    dataset_path = ensure_dataset()
-    features_contract = json.loads(FEATURES_PATH.read_text(encoding="utf-8"))
+def train_model(
+    dataset_path: Path,
+    features_contract: dict,
+    output_dir: Path,
+    model_version: str,
+    excluded_columns: tuple[str, ...],
+    *,
+    write_test_split: bool = True,
+) -> dict:
+    """Train and validate ONNX using an explicitly selected input and output."""
     expected_features = [feature["name"] for feature in features_contract["features"]]
-    if features_contract["model_version"] != MODEL_VERSION:
+    if features_contract["model_version"] != model_version:
         raise ValueError("The feature contract targets a different model version.")
     if features_contract["feature_count"] != len(expected_features):
         raise ValueError("The feature contract is internally inconsistent.")
@@ -50,7 +57,7 @@ def main() -> None:
     data = data.drop(columns=[IDENTIFIER])
     data["TotalCharges"] = pd.to_numeric(data["TotalCharges"], errors="coerce")
 
-    X = data.drop(columns=[TARGET, *EXCLUDED_FROM_MODEL])
+    X = data.drop(columns=[TARGET, *excluded_columns])
     y = data[TARGET].map({"No": 0, "Yes": 1})
 
     if y.isna().any():
@@ -135,7 +142,7 @@ def main() -> None:
     baseline_probabilities = baseline.predict_proba(X_test)[:, 1]
 
     metrics = {
-        "model_version": MODEL_VERSION,
+        "model_version": model_version,
         "random_seed": RANDOM_SEED,
         "test_size": len(X_test),
         "decision_threshold": features_contract["decision_threshold"],
@@ -160,13 +167,17 @@ def main() -> None:
         },
     }
 
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    test_split.to_csv(TEST_SPLIT_PATH, index=False)
-    joblib.dump(model, MODEL_PATH)
-    ONNX_MODEL_PATH.write_bytes(onnx_model.SerializeToString())
+    output_dir.mkdir(parents=True, exist_ok=True)
+    model_path = output_dir / f"model-{model_version}.joblib"
+    onnx_path = output_dir / f"model-{model_version}.onnx"
+    metrics_path = output_dir / "metrics.json"
+    if write_test_split:
+        test_split.to_csv(output_dir / "test_split.csv", index=False)
+    joblib.dump(model, model_path)
+    onnx_path.write_bytes(onnx_model.SerializeToString())
 
     session = onnxruntime.InferenceSession(
-        str(ONNX_MODEL_PATH),
+        str(onnx_path),
         providers=["CPUExecutionProvider"],
     )
     onnx_inputs = {}
@@ -190,8 +201,14 @@ def main() -> None:
     metrics["onnx_max_probability_error"] = float(
         np.max(np.abs(probabilities - onnx_probabilities))
     )
-    METRICS_PATH.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    metrics_path.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+    return metrics
 
+
+def main() -> None:
+    dataset_path = ensure_dataset()
+    contract = json.loads(FEATURES_PATH.read_text(encoding="utf-8"))
+    metrics = train_model(dataset_path, contract, OUTPUT_DIR, MODEL_VERSION, EXCLUDED_FROM_MODEL)
     print(json.dumps(metrics, indent=2))
     print(f"Model saved to {MODEL_PATH}")
     print(f"ONNX model saved to {ONNX_MODEL_PATH}")
