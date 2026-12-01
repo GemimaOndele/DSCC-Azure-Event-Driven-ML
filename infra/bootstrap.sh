@@ -120,10 +120,14 @@ mapping = {
 }
 values = {k: {"value": os.environ[v]} for k,v in mapping.items()}
 if os.environ["DSCC_REGISTRY_MODE"] == "private":
-    with open("/dev/tty", "r+") as tty:
-        tty.write("Approved GHCR read-only user: "); tty.flush()
-        user = tty.readline().strip()
-    password = getpass.getpass("Approved scoped GHCR read token (not echoed): ")
+    # A terminal is not seekable: do not open it as a buffered r+ stream.
+    with open("/dev/tty", "r") as tty_in, open("/dev/tty", "w") as tty_out:
+        tty_out.write("Approved GHCR read-only user: "); tty_out.flush()
+        user = tty_in.readline().strip()
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            password = getpass.getpass("Approved scoped GHCR read token (not echoed): ", stream=tty_out)
     if not user or not password:
         raise SystemExit("Missing registry credential")
     values["registryUsername"] = {"value": user}
