@@ -135,8 +135,12 @@ jobs:
           docker tag dscc-ibm-candidate:ci "$IMAGE:1.2.0"
           docker push "$IMAGE:sha-$GITHUB_SHA"
           docker push "$IMAGE:1.2.0"
-          DIGEST="$(docker inspect --format='{{index .RepoDigests 0}}' "$IMAGE:sha-$GITHUB_SHA")"
-          [[ "$DIGEST" =~ ^ghcr\.io/[^@]+@sha256:[a-f0-9]{64}$ ]]
+          # Resolve the pushed registry manifest, not the local image metadata.
+          COMMIT_DIGEST="$(docker buildx imagetools inspect "$IMAGE:sha-$GITHUB_SHA" | awk '$1 == "Digest:" && $0 !~ /^[[:space:]]/ {print $2}')"
+          VERSION_DIGEST="$(docker buildx imagetools inspect "$IMAGE:1.2.0" | awk '$1 == "Digest:" && $0 !~ /^[[:space:]]/ {print $2}')"
+          [[ "$COMMIT_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          test "$COMMIT_DIGEST" = "$VERSION_DIGEST"
+          DIGEST="$IMAGE@$COMMIT_DIGEST"
           check_private
           SIZE="$(docker image inspect dscc-ibm-candidate:ci --format '{{.Size}}')"
           MODEL_SHA="$(sha256sum "$RUNNER_TEMP/ibm-candidate/model-1.2.0.onnx" | cut -d' ' -f1)"
