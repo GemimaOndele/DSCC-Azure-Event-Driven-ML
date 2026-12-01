@@ -125,38 +125,91 @@ traces
 | project timestamp, fichier, duree_ms, lignes = toint(customDimensions["rows"])
 ```
 
-## 4. Alerte e-mail
+### Version Log Analytics (`dscc-logs`) et requêtes pipeline — 01/12
 
-Script : [`infra/observability.sh`](../../infra/observability.sh). Il réutilise exclusivement l'espace de travail et Application Insights déjà déployés par R3 (#24). Il vérifie l'abonnement, le lien entre ressources et le plafond journalier avant toute création d'alerte. L'adresse e-mail est transmise localement via `ALERT_EMAIL`.
+L'accès opérateur KQL validé le 01/12 porte sur l'espace **`dscc-logs`**. Les requêtes
+du dossier [`kql/log-analytics/`](kql/log-analytics) en sont l'équivalent exact, une
+requête par fichier, avec les noms de tables et colonnes Log Analytics
+(`AppRequests.DurationMs`, `AppMetrics.Sum` / `ItemCount`, `Properties`). Elles
+ajoutent la supervision du **pipeline Functions** (Q5), alignée sur ce que le code de
+`main` émet réellement :
 
-- **Type** : alerte de recherche dans les journaux, évaluée **toutes les 15 min** sur
-  15 min (option la moins chère recommandée par le sujet), gravité 2, résolution
-  automatique.
-- **Condition** (fichier [`kql/alerte-taux-erreur.kql`](kql/alerte-taux-erreur.kql)) :
-  au moins 10 appels de prédiction **et** (taux d'erreur > 20 % **ou** latence p95 > 1 s).
-- **Notification** : groupe d'actions configurable (par défaut `dscc-alerts`) → e-mail.
+| # | Fichier | Question | Source dans le code |
+|---|---|---|---|
+| Q1 / Q1b | `q1-…`, `q1b-…` | inférences par heure ; latence moyenne du modèle | `inferred_rows`, `inference_requests`, `inference_latency_ms` (`api/main.py`) |
+| Q2 | `q2-…` | 5 fichiers les plus lents | span `POST /predict/batch`, attribut `dscc.file_name` |
+| Q3a/b/c | `q3a-…`, `q3b-…`, `q3c-…` | codes HTTP ; erreurs par motif ; p50/p95 | `requests`, `inference_errors` |
+| Q5a | `q5a-executions-fonctions.kql` | exécutions et échecs de `dispatcher`, `worker`, `recent` | journalisation classique du host Functions |
+| Q5b | `q5b-messages-poison.kql` | messages déplacés vers `inference-requests-poison` | trace du host après `maxDequeueCount = 5` (`host.json`) |
+| Q5c | `q5c-debit-et-rejets-pipeline.kql` | débit : fichiers en file, traités, rejetés, doublons | messages `CSV queued`, `Inference stored`, `CSV rejected`, `Permanent inference rejection`, `Duplicate delivery ignored` (`functions/src/service.py`) |
+| Q5d | `q5d-exceptions-worker.kql` | exceptions transitoires du worker | `RetryableWorkerError` |
 
-### Déclenchement volontaire
+Limites à vérifier au premier déploiement (rien n'a encore été exécuté sur de la
+télémétrie applicative réelle) :
+
+- Q5 repose sur le **texte** des messages et sur le nom des fonctions, seules
+  informations garanties en journalisation classique ; les champs `extra=`
+  (`blobName`, `durationMs`) n'arrivent qu'après activation d'OpenTelemetry côté
+  Functions (§2, R2).
+- `host.json` active l'échantillonnage (20 éléments/s, hors `Request`) : sans effet
+  aux volumes de la démo, mais les traces pourraient être échantillonnées en charge.
+- Le texte exact de la trace poison du host est à confirmer lors de E03 ;
+  complément sans télémétrie, en lecture seule :
+  `az storage message peek --account-name stg2cc54655 --queue-name inference-requests-poison --auth-mode login --num-messages 5`
+  (nécessite un rôle de données *Storage Queue Data Reader*).
+
+Exécution en lecture seule depuis Cloud Shell ou un poste connecté :
 
 ```bash
-# Après approbation explicite du propriétaire et vérification du budget :
-export DSCC_SUBSCRIPTION="<abonnement choisi>"
-export DSCC_RG="<groupe R3 existant>"
-export DSCC_FUNCTION="<Function App existante>"
-export ALERT_EMAIL="<adresse approuvée>"
+DSCC_SUBSCRIPTION="<abonnement>" bash infra/run-kql.sh          # toutes les requêtes, 7 jours
+DSCC_SUBSCRIPTION="<abonnement>" bash infra/run-kql.sh q5b q2   # sélection par préfixe
+```
+
+## 4. Alerte métier E09 (mise à jour du 01/12)
+
+Script : [`infra/observability.sh`](../../infra/observability.sh). Il ne crée **qu'une**
+règle et réutilise tout le reste :
+
+| Élément | Valeur |
+|---|---|
+| Nom | `dscc-api-errors-latency` |
+| Type / portée | alerte de recherche dans les journaux sur l'espace **`dscc-logs`** (table `AppRequests`) |
+| Requête | [`kql/log-analytics/alerte-metier-api.kql`](kql/log-analytics/alerte-metier-api.kql), lue telle quelle par le script |
+| Condition | au moins 10 appels `POST /predict*` **et** (taux d'erreur > 20 % **ou** p95 > 1 s) |
+| Fréquence / fenêtre | 15 min / **30 min** (même prix qu'une fenêtre de 15 min, plus tolérant au délai d'ingestion) |
+| Gravité | **2** |
+| Notification | groupe d'actions **existant** `dscc-admin-notifications` (4 destinataires), jamais recréé |
+| Résolution | automatique |
+
+Ce que le script **ne fait pas** : il ne crée ni groupe d'actions, ni espace, ni
+Application Insights ; il refuse les noms `dscc-input-activity` (alerte Blob Sev4 de
+R3, déjà validée de bout en bout le 01/12), `dscc-admin-changes`, `dscc-admin-failures`
+et `dscc-failure-anomalies` ; il s'arrête si la règle existe déjà (pas d'écrasement).
+Il vérifie avant toute création : abonnement, lien Insights → `dscc-logs`, plafond
+≤ 0,2 Go/jour, présence de l'API Container Apps et du groupe d'actions.
+
+```bash
+export DSCC_SUBSCRIPTION="<abonnement>"          # jamais commité
+# 1. Aperçu en lecture seule (aucune création) : vérifie tout et affiche la commande
+DSCC_DRY_RUN=1 bash infra/observability.sh
+# 2. Création, après déploiement de l'API (E07) et accord budgétaire de la propriétaire
 DSCC_ALERT_APPROVAL=APPROVED-DSCC-ALERT bash infra/observability.sh
-# Autorisation distincte pour le trafic de test :
+# 3. Déclenchement volontaire, autorisation distincte
 DSCC_ALERT_TEST_APPROVAL=APPROVED-DSCC-SYNTHETIC-ALERT-TEST \
   API_URL="https://<app>.azurecontainerapps.io" bash infra/trigger-alert.sh
 ```
 
-L'état *Fired* et l'e-mail doivent être constatés dans Azure ; aucun déclenchement n'est garanti par les seuls codes HTTP. Le script s'arrête si une requête ne renvoie pas le code attendu. Les extensions CLI nécessaires doivent être disponibles avant exécution.
+À savoir : la création de la règle déclenche aussi l'e-mail administratif
+`dscc-admin-changes` (opération `scheduledqueryrules/write`), comme lors de la
+création de `dscc-input-activity`. Cet e-mail **n'est pas** la preuve E09.
+Scénario complet et preuves : [`e09-scenario-alerte.md`](e09-scenario-alerte.md).
 
 ## Préparation R4 du 30/11
 
 - Scénario d'alerte contrôlée détaillé : [`e09-scenario-alerte.md`](e09-scenario-alerte.md)
 - Méthode coûts estimés / observés : [`e10-methode-couts.md`](e10-methode-couts.md)
 - Brouillon de la section du rapport, plan de démo et slides : [`rapport-section-r4.md`](rapport-section-r4.md)
+- Scénario de démonstration R4 pour la vidéo de 10 min (01/12) : [`demo-r4-video.md`](demo-r4-video.md)
 
 ## 5. Preuves à capturer pour le rapport
 
@@ -182,7 +235,7 @@ mémoire et vérifie exactement ce qui serait exporté :
 
 ### Contrôles hors cloud
 
-`bash tests/observability/test_guards.sh` utilise uniquement des doubles de commandes Azure CLI et curl. Aucun appel Azure réel. Le contrôle vérifie les autorisations, l'absence de création d'une seconde ressource de monitoring et les codes 422/200 attendus.
+`bash tests/observability/test_guards.sh` utilise uniquement des doubles de commandes Azure CLI et curl. Aucun appel Azure réel. Le contrôle vérifie les autorisations, le mode `DSCC_DRY_RUN=1` sans création, le refus des noms d'alertes existantes (`dscc-input-activity`, `dscc-admin-*`, `dscc-failure-anomalies`), l'absence d'écrasement d'une règle existante, la réutilisation du groupe `dscc-admin-notifications` sans jamais en créer, la portée `dscc-logs`, le caractère lecture seule de `run-kql.sh` et `cost-snapshot.sh`, les codes 422/200 attendus et l'identité des seuils entre les deux versions de la requête d'alerte.
 
 ## Integration boundary — 27 November
 

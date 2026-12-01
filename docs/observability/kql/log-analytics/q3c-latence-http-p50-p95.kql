@@ -1,0 +1,8 @@
+// Q3c (Log Analytics) — Latence HTTP de prédiction côté API, p50/p95 par 15 min
+// Même source que la règle d'alerte E09 (alerte-metier-api.kql).
+AppRequests
+| where TimeGenerated > ago(24h)
+| where Name in ("POST /predict", "POST /predict/batch")
+| summarize p50_ms = percentile(DurationMs, 50), p95_ms = percentile(DurationMs, 95),
+            appels = count() by bin(TimeGenerated, 15m)
+| order by TimeGenerated asc

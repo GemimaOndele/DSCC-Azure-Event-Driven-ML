@@ -1,0 +1,15 @@
+// Q2 (Log Analytics) — Les 5 fichiers les plus lents, 7 derniers jours
+// Le worker envoie l'en-tête X-DSCC-Blob ; l'API l'attache au span serveur
+// (attribut dscc.file_name -> AppRequests.Properties). DurationMs = temps HTTP côté API.
+AppRequests
+| where TimeGenerated > ago(7d)
+| where Name == "POST /predict/batch"
+| extend fichier = tostring(Properties["dscc.file_name"])
+| where isnotempty(fichier)
+| summarize
+    duree_max_ms  = max(DurationMs),
+    duree_moy_ms  = round(avg(DurationMs), 1),
+    appels        = count(),
+    derniere_fois = max(TimeGenerated)
+    by fichier
+| top 5 by duree_max_ms desc

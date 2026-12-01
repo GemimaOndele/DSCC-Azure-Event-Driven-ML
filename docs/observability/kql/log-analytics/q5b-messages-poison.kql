@@ -1,0 +1,11 @@
+// Q5b (Log Analytics) — Messages envoyés en file poison (inference-requests-poison)
+// Après maxDequeueCount = 5 (host.json), le host Functions écrit une trace
+// d'avertissement du type « Message has reached MaxDequeueCount of 5. Moving
+// message to queue 'inference-requests-poison'. » La recherche est faite sur le
+// texte, sans dépendre de la catégorie de journal (à confirmer au premier E03).
+// Complément sans télémétrie : la longueur de la file poison (voir README §3).
+AppTraces
+| where TimeGenerated > ago(7d)
+| where Message has "MaxDequeueCount" or Message has "inference-requests-poison"
+| project TimeGenerated, AppRoleName, SeverityLevel, Message
+| order by TimeGenerated desc

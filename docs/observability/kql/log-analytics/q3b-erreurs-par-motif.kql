@@ -1,0 +1,8 @@
+// Q3b (Log Analytics) — Erreurs de prédiction par motif (compteur inference_errors)
+// reason : validation (422), too_large (413), model_error, model_not_loaded
+AppMetrics
+| where TimeGenerated > ago(24h)
+| where Name == "inference_errors"
+| extend motif = tostring(Properties["reason"]), endpoint = tostring(Properties["endpoint"])
+| summarize erreurs = sum(Sum) by motif, endpoint
+| order by erreurs desc

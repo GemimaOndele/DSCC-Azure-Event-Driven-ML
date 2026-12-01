@@ -1,0 +1,13 @@
+// Q1b (Log Analytics) — Latence moyenne du modèle ONNX par heure
+// Histogramme inference_latency_ms : chaque ligne agrège plusieurs mesures,
+// moyenne = somme(Sum) / somme(ItemCount), jamais avg(Sum).
+AppMetrics
+| where TimeGenerated > ago(24h)
+| where Name == "inference_latency_ms"
+| extend endpoint = tostring(Properties["endpoint"])
+| summarize
+    latence_moy_ms = round(sum(Sum) / sum(ItemCount), 1),
+    latence_max_ms = max(Max),
+    mesures        = sum(ItemCount)
+    by heure = bin(TimeGenerated, 1h), endpoint
+| order by heure asc

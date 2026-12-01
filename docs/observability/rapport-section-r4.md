@@ -41,8 +41,10 @@ avec les sondes ; compteurs `/metrics` en mémoire seulement indicatifs, car rem
 zéro à chaque mise à l'échelle jusqu'à zéro.
 
 Limite connue : la Function App n'exporte pas encore ses journaux structurés en
-OpenTelemetry (`host.json` sans `telemetryMode`). Les requêtes KQL reposent donc sur
-la télémétrie de l'API, qui suffit à couvrir les trois questions demandées.
+OpenTelemetry (`host.json` sans `telemetryMode`). Les trois requêtes exigées reposent
+donc sur la télémétrie de l'API. Le pipeline est suivi en complément avec la
+journalisation classique du host Functions (Q5 : exécutions et échecs par fonction,
+messages poison, débit et rejets), qui s'appuie sur le texte des messages.
 
 ### X.3 Requêtes KQL
 
@@ -57,10 +59,13 @@ volume, latence p95, part d'erreurs.]
 
 ### X.4 Alerte (scénario E09)
 
-Une alerte de recherche dans les journaux, évaluée toutes les 15 minutes sur une
-fenêtre de 15 minutes, se déclenche si, sur au moins 10 appels de prédiction, le taux
+Une alerte de recherche dans les journaux (`dscc-api-errors-latency`, gravité 2),
+portée sur l'espace Log Analytics `dscc-logs` et évaluée toutes les 15 minutes sur une
+fenêtre de 30 minutes, se déclenche si, sur au moins 10 appels de prédiction, le taux
 d'erreur dépasse 20 % ou la latence p95 dépasse 1 seconde. Elle notifie l'équipe par
-e-mail via un groupe d'actions. La fréquence de 15 minutes est la moins chère
+e-mail via le groupe d'actions existant `dscc-admin-notifications`. Elle est distincte
+des alertes d'exploitation déjà en service (journal d'activité, Smart Detection et
+`dscc-input-activity` sur les dépôts de fichiers, gravité 4). La fréquence de 15 minutes est la moins chère
 (≈ 0,50 USD par mois). Le seuil minimal de 10 appels évite les faux positifs.
 
 Déclenchement contrôlé : 30 requêtes invalides (HTTP 422, sans donnée client) puis
@@ -87,6 +92,8 @@ Management, relevé 48 h après la recette en raison du délai de facturation.
 ---
 
 # Plan de démonstration et slides (créneau 6:10–7:40, 1 min 30)
+
+Version minutée et détaillée du 01/12 : [`demo-r4-video.md`](demo-r4-video.md).
 
 ## Slides (3 au maximum)
 

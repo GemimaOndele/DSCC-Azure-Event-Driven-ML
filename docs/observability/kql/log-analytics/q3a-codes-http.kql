@@ -1,0 +1,6 @@
+// Q3a (Log Analytics) — Répartition des codes HTTP de l'API, 24 dernières heures
+// AppRoleName distingue l'API (Container Apps) des fonctions (dispatcher, worker, recent).
+AppRequests
+| where TimeGenerated > ago(24h)
+| summarize appels = count() by AppRoleName, Name, ResultCode
+| order by appels desc

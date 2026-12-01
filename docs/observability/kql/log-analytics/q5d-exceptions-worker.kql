@@ -1,0 +1,10 @@
+// Q5d (Log Analytics) — Exceptions du worker (erreurs transitoires relancées)
+// RetryableWorkerError est levée par functions/src/service.py pour que le host
+// relance le message ; 5 échecs consécutifs => file poison (Q5b).
+AppExceptions
+| where TimeGenerated > ago(24h)
+| where OperationName == "worker" or OuterMessage has "RetryableWorkerError"
+       or ExceptionType has "RetryableWorkerError"
+| summarize exceptions = count(), derniere = max(TimeGenerated)
+            by ExceptionType, message = substring(OuterMessage, 0, 200)
+| order by exceptions desc
