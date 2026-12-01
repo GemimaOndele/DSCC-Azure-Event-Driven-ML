@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'model/train.py'
+      - 'api/Dockerfile'
+      - 'api/main.py'
       - 'model/train_ibm_candidate.py'
       - 'tests/e2e/test_pipeline.py'
       - '.github/workflows/ci-ibm-integration.yml'
@@ -42,6 +44,42 @@ jobs:
           cp "$RUNNER_TEMP/ibm-candidate/features.json" functions/contract/features.json
           python -m pytest tests/e2e/test_pipeline.py -v
           echo 'IBM candidate integration verified; fake cloud stores and queue, no Azure deployment or model publication.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Build and smoke-test candidate container without publishing
+        run: |
+          set -euo pipefail
+          cp "$RUNNER_TEMP/ibm-candidate/model-1.2.0.onnx" model/model-1.2.0.onnx
+          docker build --build-arg MODEL_VERSION=1.2.0 -f api/Dockerfile -t dscc-ibm-candidate:ci .
+          SIZE="$(docker image inspect dscc-ibm-candidate:ci --format '{{.Size}}')"
+          test "$SIZE" -lt 500000000
+          docker run -d --name dscc-ibm-candidate-ci -p 127.0.0.1:18080:8000 dscc-ibm-candidate:ci
+          trap 'docker rm -f dscc-ibm-candidate-ci >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 5 http://127.0.0.1:18080/health > "$RUNNER_TEMP/ibm-health.json"; then
+              break
+            fi
+            test "$i" -lt 30
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18080/version > "$RUNNER_TEMP/ibm-version.json"
+          curl -fsS -H 'Content-Type: application/json' \
+            -d '{"customerID":"CI-DEMO","gender":"Female","SeniorCitizen":0,"Partner":"Yes","Dependents":"No","tenure":12,"PhoneService":"Yes","MultipleLines":"No","InternetService":"DSL","OnlineSecurity":"No","OnlineBackup":"Yes","DeviceProtection":"No","TechSupport":"No","StreamingTV":"No","StreamingMovies":"No","Contract":"Month-to-month","PaperlessBilling":"Yes","PaymentMethod":"Electronic check","MonthlyCharges":55.0,"TotalCharges":660.0}' \
+            http://127.0.0.1:18080/predict > "$RUNNER_TEMP/ibm-prediction.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"])
+          health = json.loads((root / "ibm-health.json").read_text())
+          version = json.loads((root / "ibm-version.json").read_text())
+          prediction = json.loads((root / "ibm-prediction.json").read_text())
+          assert health["status"] == "ok" and health["model_loaded"] is True
+          assert version == {"api_version": "1.2.0", "model_version": "1.2.0"}
+          assert prediction["model_version"] == "1.2.0"
+          assert 0 <= prediction["churn_probability"] <= 1
+          PY
+          echo "Candidate container smoke test succeeded; image size $SIZE bytes. Not published." >> "$GITHUB_STEP_SUMMARY"
       - name: Remove temporary source and model files
         if: always()
-        run: rm -rf "$RUNNER_TEMP/ibm.csv" "$RUNNER_TEMP/ibm-candidate"
+        run: |
+          rm -rf "$RUNNER_TEMP/ibm.csv" "$RUNNER_TEMP/ibm-candidate"
+          rm -f model/model-1.2.0.onnx
+          docker image rm dscc-ibm-candidate:ci >/dev/null 2>&1 || true
