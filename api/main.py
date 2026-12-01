@@ -19,7 +19,7 @@ from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
-API_VERSION = os.getenv("API_VERSION", "1.0.0")
+API_VERSION = os.getenv("API_VERSION", "1.1.0")
 MODEL_VERSION = os.getenv("MODEL_VERSION", "1.1.0")
 MODEL_PATH = Path(
     os.getenv(
