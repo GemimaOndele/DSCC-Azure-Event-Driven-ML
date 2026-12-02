@@ -10,6 +10,14 @@ on:
         description: 'Exact sha256 digest from the approved IBM 1.2.0 release'
         required: true
         type: string
+      deployment_target:
+        description: 'Full CD or recover Functions only (existing API must match the approved release)'
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - functions-only
 permissions:
   contents: read
 concurrency:
@@ -107,7 +115,12 @@ jobs:
       - name: Update existing Container App and verify the release
         run: |
           set -euo pipefail
-          az containerapp update -g "$AZURE_RG" -n "$CONTAINER_APP" --image "$IMAGE_DIGEST" --set-env-vars "API_VERSION=$RELEASE_VERSION" "MODEL_VERSION=$EXPECTED_MODEL_VERSION" "MODEL_PATH=/app/model/model-1.2.0.onnx" --only-show-errors --output none
+          if [[ "${{ inputs.deployment_target }}" == "all" ]]; then
+            az containerapp update -g "$AZURE_RG" -n "$CONTAINER_APP" --image "$IMAGE_DIGEST" --set-env-vars "API_VERSION=$RELEASE_VERSION" "MODEL_VERSION=$EXPECTED_MODEL_VERSION" "MODEL_PATH=/app/model/model-1.2.0.onnx" --only-show-errors --output none
+          else
+            test "$(az containerapp show -g "$AZURE_RG" -n "$CONTAINER_APP" --query 'properties.template.containers[0].image' -o tsv)" = "$IMAGE_DIGEST"
+            echo "Functions-only recovery: existing Container App not modified."
+          fi
           FQDN="$(az containerapp show -g "$AZURE_RG" -n "$CONTAINER_APP" --query properties.configuration.ingress.fqdn -o tsv)"
           for i in $(seq 1 12); do
             if curl --fail --silent --show-error --max-time 15 "https://$FQDN/health" > "$RUNNER_TEMP/health.json" &&
@@ -121,18 +134,35 @@ jobs:
       - name: Deploy existing Flex Consumption Function App
         run: |
           set -euo pipefail
-          az functionapp deployment source config-zip --resource-group "$AZURE_RG" --name "$FUNCTION_APP" --src "$RUNNER_TEMP/functions.zip" --build-remote true --only-show-errors --output none
-          HOST="$(az functionapp show -g "$AZURE_RG" -n "$FUNCTION_APP" --query defaultHostName -o tsv)"
+          APP_ID="$(az functionapp show -g "$AZURE_RG" -n "$FUNCTION_APP" --query id -o tsv)"
+          test -n "$APP_ID"
+          ARM="https://management.azure.com$APP_ID"
+          STATE="$(az rest --method get --url "$ARM?api-version=2024-04-01" --query properties.state -o tsv)"
+          HOST="$(az rest --method get --url "$ARM?api-version=2024-04-01" --query properties.defaultHostName -o tsv)"
+          test "$STATE" = Running
           test -n "$HOST"
-          for i in $(seq 1 12); do
-            if az functionapp function list -g "$AZURE_RG" -n "$FUNCTION_APP" --query '[].name' -o json > "$RUNNER_TEMP/functions.json" &&
+          echo "Flex app state: $STATE; starting OneDeploy."
+          if az functionapp deployment source config-zip --resource-group "$AZURE_RG" --name "$FUNCTION_APP" --src "$RUNNER_TEMP/functions.zip" --build-remote true --output none; then
+            echo "OneDeploy CLI completed."
+          else
+            echo "::error::OneDeploy CLI failed; inspect Flex Consumption Deployment detector and deployment history."
+            az functionapp log deployment list -g "$AZURE_RG" -n "$FUNCTION_APP" --query '[].{id:id,status:status,complete:complete}' -o table || true
+            exit 1
+          fi
+          for i in $(seq 1 18); do
+            echo "Functions readiness attempt $i/18"
+            if az rest --method get --url "$ARM/functions?api-version=2024-04-01" --query 'value[].name' -o json > "$RUNNER_TEMP/functions.json" &&
                python infra/verify_deployment.py functions "$RUNNER_TEMP/functions.json" &&
                curl --fail --silent --show-error --max-time 15 "https://$HOST/api/recent" > "$RUNNER_TEMP/recent.json" &&
                python infra/verify_deployment.py recent "$RUNNER_TEMP/recent.json"; then
               break
             fi
-            test "$i" -lt 12 || exit 1
-            sleep 5
+            if [[ "$i" == 18 ]]; then
+              echo "::error::Functions readiness failed after OneDeploy. Inspect host startup and trigger indexing."
+              az functionapp log deployment list -g "$AZURE_RG" -n "$FUNCTION_APP" --query '[].{id:id,status:status,complete:complete}' -o table || true
+              exit 1
+            fi
+            sleep 10
           done
           echo 'API model loaded; dispatcher, worker and recent discovered; /api/recent contract verified. End-to-end acceptance remains required.' >> "$GITHUB_STEP_SUMMARY"
           rm -f "$RUNNER_TEMP/recent.json"
