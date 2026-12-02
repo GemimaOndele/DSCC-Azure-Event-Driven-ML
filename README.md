@@ -48,17 +48,14 @@ flowchart LR
 
 ## Model and API
 
-The delivered model is a logistic regression exported to ONNX (`1.1.0`),
-stratified 80/20 split with seed 42, median imputation, scaling and one-hot
-encoding. It uses **19 predictive inputs**, excluding `customerID`, `Churn`,
-and the two ticket counters whose availability before churn is not documented.
-The retired `1.0.0` model used 21 inputs and reported AUC 0.9273/F1 0.7328;
-the delivered 19-feature model reports AUC 0.8413/F1 0.6136 on the same held-out
-split (see `model/FEATURE_RISK_ANALYSIS.md`). The case workbook and derivative
-publication rights are still pending: do not fetch the workbook or publish an
-artifact without appropriate permission. The case workbook is not the raw IBM
-dataset. See `model/DATASET.md`, `model/TRAINING_EVIDENCE.md` and
-`model/FEATURE_RISK_ANALYSIS.md`.
+The deployed IBM model is `1.2.0`, a separately trained logistic-regression
+ONNX artifact using the pinned official IBM sample (19 inputs, stratified 80/20
+split, seed 42). Its holdout metrics are ROC-AUC 0.8413, F1 0.6136 and accuracy
+0.7381; provenance, rights scope, API checks and the private GHCR digest are
+recorded in [the IBM 1.2.0 evidence file](docs/ibm-1.2.0-release-evidence.md).
+The repository's `1.1.0` artifacts are a distinct historical model trained from
+the DSCC/PwC-Forage case workbook; their rights are not granted by IBM's
+Apache-2.0 license. Do not conflate the two sources or metrics.
 
 Run the existing model offline with synthetic inputs only:
 ```bash

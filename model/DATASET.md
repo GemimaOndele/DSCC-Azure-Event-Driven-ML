@@ -1,5 +1,10 @@
 # Provenance et licence — données d'entraînement (PR #18)
 
+> Cette note décrit exclusivement l'ancien modèle `1.1.0` issu du classeur
+> DSCC/PwC-Forage. Le modèle IBM `1.2.0` déployé le 02/12/2026 est une
+> expérience distincte, entraînée depuis le CSV IBM épinglé ; voir
+> [`docs/ibm-1.2.0-release-evidence.md`](../docs/ibm-1.2.0-release-evidence.md).
+
 ## 1. Ce qui a changé après la revue d'intégration
 
 À la demande d'Aminata (`yayeaminata12`), **aucun fichier de données source ni jeu de test n'est présent dans l'arbre courant** de cette branche (la suppression de l'arbre courant n'efface pas l'historique Git) :

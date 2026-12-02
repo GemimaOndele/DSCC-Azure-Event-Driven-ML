@@ -13,6 +13,11 @@ sys.path.insert(0, str(MODEL_DIR))
 import train_ibm_candidate as candidate  # noqa: E402
 
 
+def test_source_reference_is_pinned_to_the_verified_commit() -> None:
+    assert candidate.IBM_COMMIT in candidate.IBM_URL
+    assert candidate.IBM_URL.endswith("/data/Telco-Customer-Churn.csv")
+
+
 @pytest.fixture
 def fictitious_csv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     contract = json.loads((MODEL_DIR / "features.json").read_text(encoding="utf-8"))
@@ -57,7 +62,10 @@ def test_candidate_training_and_onnx_parity(fictitious_csv: Path, tmp_path: Path
     assert (out / "model-1.2.0.onnx").is_file()
     assert (out / "model-1.2.0.joblib").is_file()
     assert not (out / "test_split.csv").exists()
-    assert json.loads((out / "provenance.json").read_text())["status"] == "local_candidate_not_release"
+    provenance = json.loads((out / "provenance.json").read_text())
+    assert provenance["status"] == "local_candidate_not_release"
+    assert provenance["source_commit"] == candidate.IBM_COMMIT
+    assert candidate.IBM_COMMIT in provenance["source_url"]
     assert json.loads((out / "features.json").read_text())["model_version"] == "1.2.0"
     with pytest.raises(ValueError, match="empty output"):
         candidate.build_candidate(fictitious_csv, out)

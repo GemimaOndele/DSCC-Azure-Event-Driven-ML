@@ -51,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           curl --fail --silent --show-error --location --retry 2 \
-            https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/master/data/Telco-Customer-Churn.csv \
+            https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/d5371f5d83a446ad5673cbcca3b814b926491f8a/data/Telco-Customer-Churn.csv \
             -o "$RUNNER_TEMP/ibm.csv"
           echo "16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91  $RUNNER_TEMP/ibm.csv" | sha256sum -c -
           python model/train_ibm_candidate.py --csv "$RUNNER_TEMP/ibm.csv" --output-dir "$RUNNER_TEMP/ibm-candidate"
@@ -144,7 +144,7 @@ jobs:
           check_private
           SIZE="$(docker image inspect dscc-ibm-candidate:ci --format '{{.Size}}')"
           MODEL_SHA="$(sha256sum "$RUNNER_TEMP/ibm-candidate/model-1.2.0.onnx" | cut -d' ' -f1)"
-          printf 'Image: %s\nSize: %s bytes\nCommit: %s\nModel: 1.2.0\nONNX SHA-256: %s\nSource: IBM Telco Customer Churn sample\nSource SHA-256: 16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91\n' "$DIGEST" "$SIZE" "$GITHUB_SHA" "$MODEL_SHA" > "$RUNNER_TEMP/ibm-release-evidence.txt"
+          printf 'Image: %s\nSize: %s bytes\nCommit: %s\nModel: 1.2.0\nONNX SHA-256: %s\nSource: IBM Telco Customer Churn sample\nSource commit: d5371f5d83a446ad5673cbcca3b814b926491f8a\nSource SHA-256: 16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91\n' "$DIGEST" "$SIZE" "$GITHUB_SHA" "$MODEL_SHA" > "$RUNNER_TEMP/ibm-release-evidence.txt"
           cat "$RUNNER_TEMP/ibm-release-evidence.txt" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:

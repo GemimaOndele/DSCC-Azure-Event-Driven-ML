@@ -8,9 +8,10 @@ import pandas as pd
 
 from train import FEATURES_PATH, ROOT, train_model
 
+IBM_COMMIT = "d5371f5d83a446ad5673cbcca3b814b926491f8a"
 IBM_URL = (
     "https://raw.githubusercontent.com/IBM/telco-customer-churn-on-icp4d/"
-    "master/data/Telco-Customer-Churn.csv"
+    f"{IBM_COMMIT}/data/Telco-Customer-Churn.csv"
 )
 IBM_SHA256 = "16320c9c1ec72448db59aa0a26a0b95401046bef5d02fd3aeb906448e3055e91"
 IBM_GIT_BLOB = "3de7a612d1609f25f21a455bda77948729369002"
@@ -58,6 +59,7 @@ def build_candidate(csv_path: Path, output_dir: Path) -> dict:
     )
     manifest = {
         "source_url": IBM_URL,
+        "source_commit": IBM_COMMIT,
         "source_sha256": digest,
         "source_git_blob": IBM_GIT_BLOB,
         "candidate_version": CANDIDATE_VERSION,

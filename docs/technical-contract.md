@@ -1,5 +1,14 @@
 # DSCC — Technical Contract (DRAFT)
 
+> **Actualisation du 02/12/2026 :** ce document conserve le contexte historique
+> de l'intégration `1.1.0` et les propositions formulées le 27/11. L'API en
+> production utilise désormais le modèle IBM `1.2.0`, sans changement du
+> contrat d'inférence à 19 variables ; `/version` renvoie
+> `api_version=1.2.0+dce4f4c7822d` et `model_version=1.2.0`. Les mentions
+> « non déployé », « en attente » et les versions `1.1.0` ci-dessous ne
+> décrivent donc pas l'état courant de la release. Voir
+> [`ibm-1.2.0-release-evidence.md`](ibm-1.2.0-release-evidence.md).
+
 > **Status: PROPOSED — 27 Nov: R1/R4 selected 19 inputs and model 1.1.0; this is the current integration target, not a fully approved contract. Dataset/artifact rights, independent re-review and cloud acceptance remain pending.**
 > This document consolidates the **Contrat** worksheet of `suivi_projet_groupe2.xlsx` and the mandatory interfaces in `PROJET_FR.pdf` (§4). It is *not* evidence of deployed services or finished code.
 > Changes to this contract must be communicated to the team and submitted via pull request.
