@@ -49,7 +49,12 @@ def worker(message: func.QueueMessage) -> None:
 
 
 @app.function_name(name="recent")
-@app.route(route="recent", methods=["GET"], auth_level=func.AuthLevel.ANONYMOUS)
+@app.route(
+    route="recent",
+    trigger_arg_name="request",
+    methods=["GET"],
+    auth_level=func.AuthLevel.ANONYMOUS,
+)
 def recent(request: func.HttpRequest) -> func.HttpResponse:
     settings, _blobs, _queue, _api, results = get_clients()
     payload, allowed_origin = service.recent(
