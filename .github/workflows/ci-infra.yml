@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'infra/**'
+      - '.github/workflows/release-ibm.yml'
       - '.github/workflows/ci-infra.yml'
       - '.github/workflows/azure-oidc-readonly.yml'
   workflow_dispatch:
@@ -63,3 +64,6 @@ jobs:
           fi
       - name: Test existing RBAC reuse without Azure
         run: bash infra/test-bootstrap-rbac.sh
+
+      - name: Test release and terminal guards offline
+        run: python3 infra/test_release_guards.py -v
