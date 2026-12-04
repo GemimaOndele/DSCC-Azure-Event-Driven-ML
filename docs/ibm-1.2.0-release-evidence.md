@@ -113,3 +113,27 @@ par une valeur supposée.
   été effectué pour cette mise à jour documentaire.
 - La vérification locale Docker n'était pas disponible (daemon Docker absent) ;
   les preuves de build et smoke-test citées sont celles de GitHub Actions.
+
+
+## 6. Complément d'exploitation communiqué le 4 décembre 2026
+
+Les éléments ci-dessous proviennent du compte rendu d'équipe communiqué le
+04/12 ; ils ne sont pas des logs Actions joints à cette fiche. Ils complètent
+les preuves CI du 02/12 sans les remplacer.
+
+| Contrôle | Résultat rapporté | Portée / limite |
+|---|---|---|
+| Jeu IBM | 7 043 lignes, 19 variables utilisées par le modèle | Le fichier source comporte 21 colonnes ; les 19 variables correspondent aux entrées prédictives, hors identifiant et cible. |
+| Métriques | ROC-AUC 0,8413 ; F1 0,6136 ; accuracy 0,7381 | Cohérent avec les valeurs de holdout détaillées à la section 2. |
+| Parité ONNX / sklearn | Erreur maximale rapportée : `1,49 × 10⁻⁷` | Cohérent avec la mesure CI détaillée à la section 2 ; ne constitue pas un benchmark de charge. |
+| API sur Azure | Déploiement `1.2.0` rapporté et vérifications de `/health`, `/version` et `/predict/batch` | Compte rendu d'équipe ; les journaux HTTP et identifiants d'exécution ne sont pas annexés ici. Ne pas confondre `/predict/batch` avec le smoke-test CI `/predict`. |
+| Profils synthétiques | Trois profils testés ; deux prédictions classées à risque | Échantillon illustratif, non représentatif et non utilisable comme mesure de performance. |
+| R3 E03 | Retry / poison queue testé sous Azurite | Test local uniquement ; ne valide pas le comportement de la queue Azure réelle. |
+| R3 E05 | Test Azure partiel : deux versions du Blob observées et préservation du premier résultat rapportée | Ne pas marquer E05 PASS : le compte rendu ne documente pas l'ensemble des assertions ni les preuves brutes. |
+
+Le compte rendu disponible s'interrompt au milieu de la description de E05 ;
+aucun résultat supplémentaire ni statut des autres scénarios R3 n'est déduit.
+Les preuves détaillées (horodatages, réponses expurgées, identifiants de
+versions/ETags et captures) doivent être conservées dans l'espace d'équipe
+autorisé avant toute promotion de ces scénarios en PASS. Les tests Azurite
+restent distincts des tests sur les services Azure.
