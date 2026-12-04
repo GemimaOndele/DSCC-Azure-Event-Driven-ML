@@ -83,3 +83,6 @@ jobs:
 
       - name: Test release and terminal guards offline
         run: python3 infra/test_release_guards.py -v
+
+      - name: Test Azure deployment safety gates offline
+        run: python3 infra/test-deploy-guards.py
