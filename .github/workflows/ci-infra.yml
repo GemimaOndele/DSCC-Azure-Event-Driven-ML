@@ -61,7 +61,7 @@ jobs:
           print('Function App CORS is restricted to the configured dashboard origin')
           base_source = open('infra/base.bicep').read()
           assert "b7e6dc6d-f1e8-4753-8033-0f276bb0955b" in base_source, 'Runtime identity must include Storage Blob Data Owner for AzureWebJobsStorage'
-          assert "ba92f5b4-2d11-453d-a403-0333-0f276bb0955b" not in base_source, 'Storage Blob Data Contributor must not replace the host storage role'
+          assert "ba92f5b4-2d11-453d-a403-0f276bb0955b" not in base_source, 'Storage Blob Data Contributor must not replace the host storage role'
           print('Runtime AzureWebJobsStorage role is Storage Blob Data Owner')
           PY
       - name: Check shell syntax
