@@ -161,6 +161,12 @@ resource functions 'Microsoft.Web/sites@2024-04-01' = {
       }
     }
     siteConfig: {
+      // The dashboard is hosted on Blob static website and calls the Function API
+      // from a different origin. Keep the allow-list exact; never use '*'.
+      cors: {
+        allowedOrigins: empty(dashboardOrigin) ? [] : [dashboardOrigin]
+        supportCredentials: false
+      }
       appSettings: [
         {
           name: 'AzureWebJobsStorage__accountName'
