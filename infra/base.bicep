@@ -40,7 +40,9 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
 resource blobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
   name: 'default'
   parent: storage
-  properties: {}
+  properties: {
+    isVersioningEnabled: true
+  }
 }
 resource containers 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = [for name in ['input', 'output', 'rejected', 'models', 'deployment']: {
   name: name
