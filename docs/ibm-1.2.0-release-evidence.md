@@ -128,8 +128,8 @@ les preuves CI du 02/12 sans les remplacer.
 | Parité ONNX / sklearn | Erreur maximale rapportée : `1,49 × 10⁻⁷` | Cohérent avec la mesure CI détaillée à la section 2 ; ne constitue pas un benchmark de charge. |
 | API sur Azure | Déploiement `1.2.0` rapporté et vérifications de `/health`, `/version` et `/predict/batch` | Compte rendu d'équipe ; les journaux HTTP et identifiants d'exécution ne sont pas annexés ici. Ne pas confondre `/predict/batch` avec le smoke-test CI `/predict`. |
 | Profils synthétiques | Trois profils testés ; deux prédictions classées à risque | Échantillon illustratif, non représentatif et non utilisable comme mesure de performance. |
-| R3 E03 | Retry / poison queue testé sous Azurite | Test local uniquement ; ne valide pas le comportement de la queue Azure réelle. |
-| R3 E05 | Test Azure partiel : deux versions du Blob observées et préservation du premier résultat rapportée | Ne pas marquer E05 PASS : le compte rendu ne documente pas l'ensemble des assertions ni les preuves brutes. |
+| R2/R3 E03 | Retry / poison queue testé sous Azurite | Test local uniquement ; ne valide pas le comportement de la queue Azure réelle. |
+| R2/R3 E05 | Test Azure partiel : deux versions du Blob observées et préservation du premier résultat rapportée | Ne pas marquer E05 PASS : le compte rendu ne documente pas l'ensemble des assertions ni les preuves brutes. |
 
 Le compte rendu disponible s'interrompt au milieu de la description de E05 ;
 aucun résultat supplémentaire ni statut des autres scénarios R3 n'est déduit.
