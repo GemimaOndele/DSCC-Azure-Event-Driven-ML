@@ -1,5 +1,11 @@
 # Dossier de finalisation R1 (Elias) — 1er décembre 2026
 
+> **Archive historique.** Cette fiche décrit la situation `1.1.0` au 01/12 ;
+> elle est remplacée pour l'état IBM `1.2.0` par
+> [`ibm-1.2.0-release-evidence.md`](ibm-1.2.0-release-evidence.md). Les
+> réserves propres au classeur DSCC/PwC-Forage et aux anciennes images restent
+> distinctes et ne sont pas levées par cette mise à jour.
+
 > **Statut :** droits non établis, publication GHCR non autorisée, aucun digest de release. Ce document prépare la clôture R1 ; il ne crée aucune permission et ne constitue pas une preuve de publication.
 
 ## 1. Droits d'utilisation et de diffusion — NON ÉTABLIS

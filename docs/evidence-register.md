@@ -94,4 +94,15 @@ Réserves inchangées : `DATASET_USE_APPROVED` et `MODEL_ARTIFACT_PUBLISH_APPROV
 | Dashboard / surveillance | Dashboard hébergé en mode simulé ; vérifications administratives et Blob validées. Ces éléments ne valent pas recette applicative ; E01–E11 et E09 non exécutés |
 | Durée réelle Elias | À renseigner par Elias dans le Word collaboratif (non déduite des durées CI) |
 
-Détail, commandes et fiche digest : `docs/elias-release-readiness-2026-12-01.md`. Le test `test_clean_environment_fetches_and_prepares_pinned_source` télécharge réellement le classeur : il fait partie des quatre tests désélectionnés et ne doit pas être lancé avant autorisation.
+Détail, commandes et fiche digest historiques R1 : `docs/elias-release-readiness-2026-12-01.md`. Le test `test_clean_environment_fetches_and_prepares_pinned_source` télécharge réellement le classeur DSCC : il ne doit pas être lancé sans autorisation.
+
+## Point de contrôle du 2 décembre — modèle IBM 1.2.0
+
+| Périmètre | SHA / résultat vérifié |
+|---|---|
+| Provenance IBM | Source épinglée au commit `d5371f5d83a446ad5673cbcca3b814b926491f8a`, SHA-256 `16320c9c…e3055e91`, Git blob `3de7a612…`; jeu non commité, 19 entrées conservées |
+| Métriques | CI IBM [46839266250](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46839266250) : ROC-AUC 0,8413, F1 0,6136, accuracy 0,7381, baseline AUC 0,5, parité sklearn/ONNX max `1,4946e-7` |
+| API / Docker candidate | Même run : test pipeline, build, garde <500 Mo et smoke `/health`, `/version`, `/predict` réussis ; image candidate non publiée par ce job |
+| Publication privée | Run [46768403285](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46768403285) : tags `1.2.0` et `sha-dce4f4c…` poussés au digest commun `sha256:8a4b5614…`; job a échoué après les pushes, avant artefact de preuve. Run [46768508056](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46768508056) : refus de réécriture des tags |
+| Déploiement / version API | Run [46863034290](https://github.com/GemimaOndele/DSCC-Azure-Event-Driven-ML/actions/runs/46863034290) réussi ; reçu `/version` `1.2.0+dce4f4c7822d`, modèle `1.2.0` |
+| Droits / limites | Apache-2.0 IBM consigné séparément du classeur DSCC et des artefacts historiques 1.1.0 ; voir [`ibm-1.2.0-release-evidence.md`](ibm-1.2.0-release-evidence.md). Le texte Apache n'est pas embarqué dans l'image publiée ; la référence exacte de décision n'est pas reproduite dans le dépôt et doit être vérifiée dans l'espace autorisé. |
