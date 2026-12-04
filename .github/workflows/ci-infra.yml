@@ -5,6 +5,7 @@ on:
       - 'infra/**'
       - '.github/workflows/release-ibm.yml'
       - '.github/workflows/ci-infra.yml'
+      - '.github/workflows/deploy.yml'
       - '.github/workflows/azure-oidc-readonly.yml'
   workflow_dispatch:
 permissions:
@@ -24,7 +25,7 @@ jobs:
       - name: Validate read-only OIDC workflow
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
-          "$(go env GOPATH)/bin/actionlint" .github/workflows/ci-infra.yml .github/workflows/azure-oidc-readonly.yml
+          "$(go env GOPATH)/bin/actionlint" .github/workflows/ci-infra.yml .github/workflows/azure-oidc-readonly.yml .github/workflows/deploy.yml
       - name: Verify identical workflow and clean integration with pinned CI PR
         run: |
           set -euo pipefail
