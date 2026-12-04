@@ -58,6 +58,10 @@ jobs:
           origins = cors['allowedOrigins']
           assert origins != '*' and origins != ['*'], 'Wildcard CORS is forbidden'
           print('Function App CORS is restricted to the configured dashboard origin')
+          base_source = open('infra/base.bicep').read()
+          assert "ba92f5b4-2d11-453d-a403-e96b0029c9fe" in base_source, 'Runtime identity must use Storage Blob Data Contributor'
+          assert "b7e6dc6d-f1e8-4753-8033-0f276bb0955b" not in base_source, 'Storage Blob Data Owner is broader than required'
+          print('Runtime blob RBAC uses least-privilege Data Contributor role')
           PY
       - name: Check shell syntax
         run: |
