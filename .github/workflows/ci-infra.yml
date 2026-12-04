@@ -64,6 +64,9 @@ jobs:
           set -euo pipefail
           bash -n infra/preflight-readonly.sh
           bash -n infra/bootstrap.sh
+          bash -n infra/validate-dashboard-origin.sh
+          bash -n infra/test-dashboard-origin.sh
+          bash infra/test-dashboard-origin.sh
       - name: Check guarded default
         run: |
           bash infra/bootstrap.sh --help
