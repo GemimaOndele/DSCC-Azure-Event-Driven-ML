@@ -29,6 +29,7 @@ case "$phase" in
     } ;;
   *) usage >&2; exit 2 ;;
 esac
+bash "$(dirname "${BASH_SOURCE[0]}")/validate-dashboard-origin.sh" "${DSCC_DASHBOARD_ORIGIN:-}"
 : "${DSCC_SUBSCRIPTION:?Set selected subscription locally}"
 : "${DSCC_RG:?Set project resource group}"
 : "${DSCC_REGION:?Set verified region}"
