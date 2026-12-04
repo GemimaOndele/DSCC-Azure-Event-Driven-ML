@@ -1,6 +1,6 @@
 # Cahier de recette Azure — DSCC (Issue #11)
 
-Version de préparation du 28 novembre 2026. **Aucun scénario cloud n'est encore validé.** Ce cahier en français reprend les identifiants E01–E11 du plan technique tests/e2e/README.md (PR #22). Il constitue une annexe du rapport Word collaboratif, non une autorisation de déploiement.
+Version initiale du 28 novembre 2026, complétée le 4 décembre. Les statuts ci-dessous distinguent les résultats rapportés, les tests locaux et la recette Azure complète. Ce cahier reprend les identifiants E01–E11 du plan technique tests/e2e/README.md (PR #22). Il constitue une annexe du rapport Word collaboratif, non une autorisation de déploiement.
 
 ## Conditions d'entrée et ordre d'exécution
 
@@ -16,9 +16,9 @@ Version de préparation du 28 novembre 2026. **Aucun scénario cloud n'est encor
 |---|---|---|---|---|
 | E01 | Déposer un CSV synthétique unique ; résultat versionné et métadonnée Cosmos en moins de 60 s | UTC dépôt, file, sortie, Cosmos, latence | Gémima + Aminata | Non exécuté |
 | E02 | CSV invalide ; rejet JSON, aucune inférence ni valeur brute exposée | Rejet et logs expurgés | Gémima | Non exécuté |
-| E03 | Injection isolée HTTP 503 autorisée ; cinq livraisons puis poison, aucune sortie de succès ; rétablir configuration | Dequeue count, poison queue, restauration | Aminata + Gémima | Non exécuté |
+| E03 | Injection isolée HTTP 503 autorisée ; cinq livraisons puis poison, aucune sortie de succès ; rétablir configuration | Dequeue count, poison queue, restauration | Aminata + Gémima | Test local Azurite rapporté le 04/12 ; recette sur Azure non exécutée |
 | E04 | Rejouer même événement/ETag, y compris concurrence ; une sortie canonique et une métadonnée, appels API multiples possibles | Compteurs Blob/Cosmos et logs | Gémima | Non exécuté |
-| E05 | Remplacer le blob, puis rejouer ancien événement ; deux clés distinctes, ancien résultat préservé | ETags expurgés, résultats, statut superseded | Gémima + Aminata | Non exécuté |
+| E05 | Remplacer le blob, puis rejouer ancien événement ; deux clés distinctes, ancien résultat préservé | ETags expurgés, résultats, statut superseded | Gémima + Aminata | Test Azure partiel rapporté le 04/12 : deux versions Blob et premier résultat préservé ; assertions complètes non documentées, donc pas PASS |
 | E06 | Nouveau lot valide ; dashboard actualisé après persistance dans l'intervalle de rafraîchissement, KPI corrects | API recent, capture datée | Omar | Non exécuté |
 | E07 | Déploiement approuvé ; /health, /version correspondant au commit et Functions présentes | Run Actions, endpoints expurgés | Gémima + Aminata | Non exécuté |
 | E08 | Observer après inactivité ; zéro réplica si configuration le permet | Graphique de réplicas, fenêtre UTC | Aminata | Non exécuté |
