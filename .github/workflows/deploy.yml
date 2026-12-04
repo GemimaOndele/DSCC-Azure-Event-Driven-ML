@@ -109,7 +109,6 @@ jobs:
             private)
               az containerapp registry list -g "$AZURE_RG" -n "$CONTAINER_APP" --query '[].server' -o tsv | grep -Fx ghcr.io
               ;;
-            public) echo "Public image pull approved; no private registry credential required." ;;
             *) echo "Explicit GHCR_REGISTRY_MODE required (public/private)." >&2; exit 1 ;;
           esac
       - name: Update existing Container App and verify the release
